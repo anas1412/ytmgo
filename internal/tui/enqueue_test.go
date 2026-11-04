@@ -42,7 +42,15 @@ func pressE(t *testing.T, m Model) Model {
 func pressUppercaseX(t *testing.T, m Model) Model {
 	t.Helper()
 	nm, _ := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'X'}})
-	return nm.(Model)
+	out := nm.(Model)
+	// X starts the downloader, whose worker writes into the test's
+	// temporary data dir. Stop it before t.TempDir's cleanup removes
+	// that dir — cleanups run last-registered first — or a job still
+	// writing makes the removal fail with "directory not empty".
+	if d := out.downloader; d != nil {
+		t.Cleanup(d.Close)
+	}
+	return out
 }
 
 // X downloads the whole list on screen — the uppercase counterpart
