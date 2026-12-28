@@ -8,10 +8,6 @@ import (
 	"ytmgo/internal/queue"
 )
 
-// The player bar's second row is the album. A play count is not one:
-// rows saved before the artist page read its columns correctly carry
-// "35M plays" in that field, and they live in the database, so they
-// outlast the parser fix that stopped writing them.
 func TestAlbumLabelRejectsCounts(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"Utaisarishi Hana", "Utaisarishi Hana"},
@@ -20,7 +16,6 @@ func TestAlbumLabelRejectsCounts(t *testing.T) {
 		{"1.2B plays", ""},
 		{"49M views", ""},
 		{"  568K plays  ", ""},
-		// Not everything with a number in it is a count.
 		{"20 Jazz Funk Greats", "20 Jazz Funk Greats"},
 		{"Plays Duke Ellington", "Plays Duke Ellington"},
 	} {
@@ -30,7 +25,6 @@ func TestAlbumLabelRejectsCounts(t *testing.T) {
 	}
 }
 
-// And the bar itself shows nothing rather than the count.
 func TestPlayerBarHidesACountInTheAlbumSlot(t *testing.T) {
 	m := worstCaseModel(t, 150, 40)
 	m.queue.Clear()
@@ -48,7 +42,6 @@ func TestPlayerBarHidesACountInTheAlbumSlot(t *testing.T) {
 		t.Errorf("the track itself went missing:\n%s", bar)
 	}
 
-	// A real album still shows.
 	m.queue.Clear()
 	m.queue.Add(queue.Track{
 		ID: "65-UZY0mN3o", Title: "Velonica", Artist: "Aqua Timez", Album: "Utaisarishi Hana",

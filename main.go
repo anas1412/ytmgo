@@ -15,13 +15,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// setupLogging routes the default logger to ytmgo.log in the data dir.
-// The default destination is stderr, which corrupts the TUI while the
-// alternate screen is active; when no log file can be opened, discard.
 func setupLogging() *os.File {
 	log.SetOutput(io.Discard)
-	// Beside the database, under the platform data dir — a log is state,
-	// not configuration, and it used to land in a literal ~/.config.
 	base, err := settings.UserDataDir()
 	if err != nil {
 		return nil
@@ -47,8 +42,6 @@ func main() {
 		os.Exit(0)
 	}
 
-	// Headless subcommands (search / play / download) run without the
-	// TUI; anything else falls through and opens the player.
 	if handled, code := runCLI(flag.Args()); handled {
 		os.Exit(code)
 	}
@@ -64,7 +57,6 @@ func main() {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 	}
-	// Clean up background processes on any exit path
 	if m, ok := final.(tui.Model); ok {
 		m.Shutdown()
 	}

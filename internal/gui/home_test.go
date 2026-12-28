@@ -16,10 +16,6 @@ import (
 	"ytmgo/internal/ytmusic"
 )
 
-// Home is made of what you follow and play: new releases newest first,
-// once each; top artists by plays; songs of the followed artist played
-// most; artists like the followed ones, the most shared first; then
-// what was played lately past the tiles, and the liked albums.
 func TestHomeShelves(t *testing.T) {
 	now := strconv.Itoa(time.Now().Year())
 	last := strconv.Itoa(time.Now().Year() - 1)
@@ -64,7 +60,6 @@ func TestHomeShelves(t *testing.T) {
 				play("b1", "Beta"), play("g3", "Gamma"), play("a2", "Alpha")}, nil
 		},
 		search: func(q string, _ int) ([]search.Result, error) {
-			// Locate searches "<artist> <title>".
 			id := map[string]string{"Gamma": "UCg", "Alpha, Someone": "UCa"}[strings.Split(q, " Song ")[0]]
 			return []search.Result{{ID: "x", Title: "x", ArtistBrowseID: id}}, nil
 		},
@@ -110,7 +105,6 @@ func TestHomeShelves(t *testing.T) {
 	}
 }
 
-// A playlist opens by its page id, VL and all.
 func TestPlaylistDropsVL(t *testing.T) {
 	a := &App{settings: settings.Defaults(), playlist: func(ref search.PlaylistRef) (string, []search.Result, int, error) {
 		if ref.ID != "RDCLAK5uy_x" || ref.Source != "youtube" {

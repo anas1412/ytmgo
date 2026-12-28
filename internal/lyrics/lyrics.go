@@ -1,15 +1,3 @@
-// Package lyrics fetches song lyrics.
-//
-// Synced (timestamped) lyrics come from LRCLIB (lrclib.net), a free and
-// open lyrics database that needs no key: its /api/get endpoint matches
-// on track title, artist, and duration (±2s), and returns LRC-format
-// text with one timestamp per line. When LRCLIB has nothing for a
-// track, YouTube Music's own InnerTube endpoint provides plain text as
-// a fallback — timing data only ever comes from LRCLIB.
-//
-// ErrNotFound marks a definitive miss (neither source knows the track),
-// which callers may cache; transient failures come back as ordinary
-// errors so a network blip never poisons a cache with "no lyrics".
 package lyrics
 
 import (
@@ -27,43 +15,29 @@ import (
 	"ytmgo/internal/ytmusic"
 )
 
-// ErrNotFound reports that no lyrics exist for the track.
 var ErrNotFound = errors.New("lyrics: not found")
 
-// Line is one lyric line. For synced lyrics Time is the offset, in
-// seconds from the start of the track, when the line becomes current;
-// for plain lyrics it is unused (0).
 type Line struct {
 	Time float64
 	Text string
 }
 
-// Lyrics is a fetched lyrics payload. Raw keeps the text as fetched
-// (LRC or plain) so callers can cache it verbatim and rebuild with
-// FromText instead of refetching.
 type Lyrics struct {
 	Raw    string
 	Lines  []Line
-	Synced bool   // Lines carry timestamps
-	Source string // "lrclib", "youtube", or "cache"
+	Synced bool
+	Source string
 }
 
-// FromText rebuilds Lyrics from cached text: LRC when marked synced,
-// plain lines otherwise.
 func FromText(text string, synced bool) *Lyrics {
 	if synced {
 		if lines := ParseLRC(text); len(lines) > 0 {
 			return &Lyrics{Raw: text, Lines: lines, Synced: true, Source: "cache"}
 		}
-		// Marked synced but does not parse — degrade to plain.
 	}
 	return plainFromText(text, "cache")
 }
 
-// Fetch returns lyrics for a track. title and artist come from the
-// track metadata; durationSec (0 when unknown) sharpens LRCLIB's
-// matching. trackID enables the InnerTube plain-text fallback; local
-// file paths and legacy ids simply skip it.
 func Fetch(trackID, title, artist string, durationSec int) (*Lyrics, error) {
 	t, a := cleanQuery(title, artist)
 	if t == "" {
@@ -75,11 +49,6 @@ func Fetch(trackID, title, artist string, durationSec int) (*Lyrics, error) {
 		return l, nil
 	}
 
-	// YouTube Music is tried whatever went wrong at LRCLIB, not only on
-	// a definitive miss. LRCLIB has the synced lyrics and is worth
-	// asking first, but it being slow, rate-limiting or down should
-	// cost the timing, not the lyrics: InnerTube is already a hard
-	// dependency of the app and often has the plain text.
 	if ytmusic.IsVideoID(trackID) {
 		text, err := ytmusic.PlainLyrics(trackID)
 		if err == nil && text != "" {
@@ -87,28 +56,16 @@ func Fetch(trackID, title, artist string, durationSec int) (*Lyrics, error) {
 		}
 	}
 
-	// Both were asked. A definitive miss at LRCLIB with nothing at
-	// YouTube Music means this track has no lyrics, and the caller may
-	// remember that. Anything else was a failure, not an answer, and
-	// must not be cached as one.
 	if errors.Is(lrcErr, ErrNotFound) {
 		return nil, ErrNotFound
 	}
 	return nil, lrcErr
 }
 
-// ─── LRCLIB ──────────────────────────────────────────────────────────
-
 const lrclibURL = "https://lrclib.net/api/get"
 
-// userAgent identifies the app to LRCLIB, whose fair-use policy asks
-// for a contactable client string.
 const userAgent = "ytmgo (https://github.com/anas1412/ytmgo)"
 
-// A short timeout: this is a foreground request behind a keypress, and
-// there is a fallback to reach afterwards. Waiting a quarter of a minute
-// on the first leg before even trying the second is worse than failing
-// over quickly.
 var httpClient = &http.Client{Timeout: 6 * time.Second}
 
 type lrclibResponse struct {
@@ -162,14 +119,8 @@ func fetchLRCLIB(title, artist string, durationSec int) (*Lyrics, error) {
 	return nil, ErrNotFound
 }
 
-// ─── LRC parsing ─────────────────────────────────────────────────────
-
-// lrcTimeRe matches the "[mm:ss.xx]" timestamp tags of LRC lyrics.
 var lrcTimeRe = regexp.MustCompile(`\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]`)
 
-// ParseLRC converts LRC-format lyrics into timed lines. Metadata tags
-// ([ar:], [ti:], …) carry no timestamp and are dropped; a line with
-// several timestamps (repeat notation) expands to one Line each.
 func ParseLRC(raw string) []Line {
 	var lines []Line
 	for ln := range strings.SplitSeq(raw, "\n") {
@@ -202,8 +153,6 @@ func plainFromText(text string, source string) *Lyrics {
 	for ln := range strings.SplitSeq(text, "\n") {
 		lines = append(lines, Line{Text: strings.TrimRight(ln, " \t\r")})
 	}
-	// Trim leading and trailing blanks; interior blanks are stanza
-	// breaks and stay.
 	for len(lines) > 0 && lines[0].Text == "" {
 		lines = lines[1:]
 	}
@@ -213,10 +162,6 @@ func plainFromText(text string, source string) *Lyrics {
 	return &Lyrics{Raw: text, Lines: lines, Synced: false, Source: source}
 }
 
-// ─── query cleanup ───────────────────────────────────────────────────
-
-// querySuffixes are the YouTube title decorations that would defeat
-// lyrics matching: LRCLIB keys on clean track names.
 var querySuffixes = []string{
 	"(official music video)", "(official video)", "(official lyric video)",
 	"(lyric video)", "(lyrics)", "(audio)", "(official audio)",
@@ -225,15 +170,12 @@ var querySuffixes = []string{
 	"[lyrics]", "[official audio]",
 }
 
-// cleanQuery strips those decorations from a title and the auto-topic
-// suffix from an uploader name, so a search-result row can be matched
-// against a lyrics database.
 func cleanQuery(title, artist string) (string, string) {
 	t := strings.TrimSpace(title)
 	for {
 		lt := strings.ToLower(t)
 		if len(lt) != len(t) {
-			break // exotic casing changed the byte length — stop trimming
+			break
 		}
 		matched := ""
 		for _, suf := range querySuffixes {

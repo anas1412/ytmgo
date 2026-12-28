@@ -9,32 +9,26 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// settingKind describes how a settings row is interacted with.
 type settingKind int
 
 const (
-	settingToggle settingKind = iota // Enter toggles on/off
-	settingCycle                     // Enter cycles through options
-	settingNumber                    // +/- adjusts
-	settingString                    // Enter starts inline editing
+	settingToggle settingKind = iota
+	settingCycle
+	settingNumber
+	settingString
 )
 
-// settingDef declares one row of the Settings page. settingDefs below
-// is the single source of truth for row order: rendering, keyboard, and
-// mouse all derive from it, so rows can be added or removed without
-// hunting down index-based switch statements. (Duplicated switches are
-// what made +/- edit the wrong row before.)
 type settingDef struct {
 	label    string
 	kind     settingKind
 	value    func(m *Model) string
 	desc     func(m *Model) string
-	activate func(m *Model) tea.Cmd          // Enter for toggle/cycle rows
-	adjust   func(m *Model, dir int) tea.Cmd // +/- for number rows (dir = +1/-1)
-	editGet  func(m *Model) string           // current value for string rows
+	activate func(m *Model) tea.Cmd
+	adjust   func(m *Model, dir int) tea.Cmd
+	editGet  func(m *Model) string
 	editSet  func(m *Model, v string) tea.Cmd
-	remove   func(m *Model) tea.Cmd // backspace on the row, for list-like settings
-	openBtn  bool                   // render the inline [Open] hint next to the value
+	remove   func(m *Model) tea.Cmd
+	openBtn  bool
 }
 
 func staticDesc(s string) func(*Model) string {
@@ -67,10 +61,6 @@ var settingDefs = []settingDef{
 		},
 	},
 	{
-		// The user's own music, alongside whatever ytmgo downloaded.
-		// Enter opens a folder browser rather than a text field: a path
-		// is a thing you walk to, not a thing you type. Backspace drops
-		// the last folder added. Any change rescans straight away.
 		label: "Library Folders",
 		kind:  settingToggle,
 		value: func(m *Model) string { return m.libraryFoldersLabel() },
@@ -147,11 +137,9 @@ var settingDefs = []settingDef{
 			m.settings.ShowQuotes = !m.settings.ShowQuotes
 			m.tickCount = 0
 			if m.settings.ShowQuotes {
-				// Start from first fallback quote
 				m.fallbackIdx = 0
 				m.currentQuote = fallbackQuotes[0]
 			} else {
-				// Advance to next tip
 				m.advanceTip()
 			}
 			return saveSettingsCmd(m.db, m.settings)
@@ -179,9 +167,6 @@ var settingDefs = []settingDef{
 		},
 	},
 	{
-		// One row, four states: nothing to connect with, connected,
-		// waiting on the browser, or off. Enter does the one thing that
-		// state calls for.
 		label: "Last.fm Scrobbling",
 		kind:  settingToggle,
 		value: func(m *Model) string {
@@ -203,10 +188,6 @@ var settingDefs = []settingDef{
 			case m.settings.LastFMSessionKey != "":
 				return "Tracks scrobble once heard halfway or for four minutes  (Enter disconnects)"
 			case m.lastfmToken != "":
-				// The link lives here, not only in the status line: the
-				// status fades in a few seconds and truncates a URL this
-				// long, and this row is on screen for as long as it takes
-				// the user to come back from the browser.
 				return "Click Allow on the Last.fm page (it opens in your browser and the link is on your clipboard) — ytmgo connects on its own within seconds.  " +
 					lastfm.AuthURL(m.lastfmToken)
 			default:
@@ -234,8 +215,6 @@ var settingDefs = []settingDef{
 	},
 }
 
-// activateSettingsItem handles Enter (and double-click) on the settings
-// page, including committing an in-progress string edit.
 func (m Model) activateSettingsItem() (Model, tea.Cmd) {
 	if m.settingsCursor < 0 || m.settingsCursor >= len(settingDefs) {
 		return m, nil
@@ -264,8 +243,6 @@ func (m Model) activateSettingsItem() (Model, tea.Cmd) {
 	return m, nil
 }
 
-// adjustSetting handles +/- on the settings page. Rows that aren't
-// numeric ignore the key.
 func (m *Model) adjustSetting(dir int) tea.Cmd {
 	if m.settingsCursor < 0 || m.settingsCursor >= len(settingDefs) {
 		return nil

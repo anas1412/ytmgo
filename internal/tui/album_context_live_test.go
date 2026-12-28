@@ -12,10 +12,6 @@ import (
 	"ytmgo/internal/ytmusic"
 )
 
-// i on a track that carries no artist id — a queue row saved before
-// ArtistBrowseID existed, which is what "No artist page for YUI" was —
-// must still land inside that artist's page: esc steps back to the
-// releases, A flips to the top songs.
 func TestOpenAlbumStacksTheArtistBehindIt(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -25,7 +21,7 @@ func TestOpenAlbumStacksTheArtistBehindIt(t *testing.T) {
 		Title:         "CHE.R.RY",
 		Uploader:      "YUI",
 		Album:         "CAN'T BUY MY LOVE",
-		AlbumBrowseID: "MPREb_GPU0kIvZxOF", // no ArtistBrowseID, on purpose
+		AlbumBrowseID: "MPREb_GPU0kIvZxOF",
 	}}
 
 	cmd := m.openAlbumOfSelected()
@@ -51,7 +47,6 @@ func TestOpenAlbumStacksTheArtistBehindIt(t *testing.T) {
 		t.Fatal("no artist fetch was started behind the album")
 	}
 
-	// Run the batch and feed back the artist it produces.
 	var art *ArtistLoadedMsg
 	for _, sub := range batch().(tea.BatchMsg) {
 		if a, ok := sub().(ArtistLoadedMsg); ok {
@@ -87,8 +82,6 @@ func TestOpenAlbumStacksTheArtistBehindIt(t *testing.T) {
 		len(m.artistSongs), len(m.openArtist.Albums))
 }
 
-// A on the same idless row resolves the artist through the album
-// rather than reporting "No artist page for YUI".
 func TestArtistKeyResolvesThroughTheAlbum(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -114,9 +107,6 @@ func TestArtistKeyResolvesThroughTheAlbum(t *testing.T) {
 	t.Logf("A with no artist id → %s, %d songs", msg.Artist.Name, len(msg.Songs))
 }
 
-// The strip has to say what each key does at the level it is on, and
-// call the artist's songs what they are: the screenshot showed
-// "100 tracks · 6:48:21 · [A] releases" with no way back advertised.
 func TestBrowseStripLabelsEachLevel(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -134,7 +124,6 @@ func TestBrowseStripLabelsEachLevel(t *testing.T) {
 		}
 	}
 
-	// Releases, then an album inside them.
 	nm, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'A'}})
 	m = nm.(Model)
 	nm, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
@@ -151,7 +140,6 @@ func TestBrowseStripLabelsEachLevel(t *testing.T) {
 		t.Errorf("an album inside an artist does not say esc goes back to the releases:\n%s", inside)
 	}
 
-	// Play counts belong on album rows too, not only on the top songs.
 	withPlays := 0
 	for _, r := range m.albumTracks {
 		if r.Plays != "" {
@@ -164,9 +152,6 @@ func TestBrowseStripLabelsEachLevel(t *testing.T) {
 	t.Logf("album %q rows carry plays, e.g. %q", m.openAlbum.Title, m.albumTracks[0].Plays)
 }
 
-// An album's total runtime is how long the record is. An artist's top
-// songs are a chart, not a sitting, so the same number there means
-// nothing — it is on the album strip only.
 func TestOnlyAlbumsShowATotalRuntime(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -191,7 +176,6 @@ func TestOnlyAlbumsShowATotalRuntime(t *testing.T) {
 		t.Errorf("the count went with it:\n%s", songs)
 	}
 
-	// The album inside still has one.
 	nm, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'A'}})
 	m = nm.(Model)
 	nm, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
@@ -213,9 +197,6 @@ func TestOnlyAlbumsShowATotalRuntime(t *testing.T) {
 	}
 }
 
-// An artist's releases are drawn under the same header strip the
-// tracklist uses, but the click maths only subtracted that strip for
-// tracks — so every click on a release landed two rows off.
 func TestReleaseClickMatchesRow(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -239,9 +220,6 @@ func TestReleaseClickMatchesRow(t *testing.T) {
 	lines := strings.Split(m.View(), "\n")
 	checked := 0
 	for want := range 3 {
-		// Match the row number, not the title: two of an artist's
-		// releases can share a prefix, and the first match would then
-		// be the wrong row.
 		title := albums[want].Title
 		marker := fmt.Sprintf("%d. ", want+1)
 		row := -1
@@ -267,11 +245,6 @@ func TestReleaseClickMatchesRow(t *testing.T) {
 	t.Logf("%d releases all select themselves", checked)
 }
 
-// With an artist page open and the cursor in the queue, A acts on the
-// highlighted queue track — it opens that track's artist. It used to
-// flip the artist page beside it between songs and releases, ignoring
-// the selection entirely, so there was no way to reach the artist of
-// anything in the queue while a page was open.
 func TestArtistKeyFollowsTheFocusedPanel(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -285,7 +258,6 @@ func TestArtistKeyFollowsTheFocusedPanel(t *testing.T) {
 		t.Fatal("the artist page did not open on its songs")
 	}
 
-	// A queue track by somebody else, highlighted.
 	m.queue.Clear()
 	m.queue.Add(queue.Track{
 		ID: "65-UZY0mN3o", Title: "CHE.R.RY", Artist: "YUI",
@@ -310,7 +282,6 @@ func TestArtistKeyFollowsTheFocusedPanel(t *testing.T) {
 		t.Errorf("A opened %q, want the queue track's artist YUI", loaded.Artist.Name)
 	}
 
-	// Back in the browse list, A still switches songs ⇄ releases.
 	m.activePanel = PanelSearch
 	nm, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'A'}})
 	if !nm.(Model).artistShowsAlbums {
@@ -318,8 +289,6 @@ func TestArtistKeyFollowsTheFocusedPanel(t *testing.T) {
 	}
 }
 
-// The same rule for a: inside an album with the queue focused, it opens
-// the queue track's album rather than queueing the album beside it.
 func TestAlbumKeyFollowsTheFocusedPanel(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")

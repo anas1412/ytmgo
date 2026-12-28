@@ -20,7 +20,6 @@ func enqueueModel(t *testing.T, n int) Model {
 	isolateUserDirs(t)
 	m := InitialModel()
 	m.npOn = false
-	// Playing, so enqueueing does not try to start mpv from a unit test.
 	m.playerState = player.StatePlaying
 	m.activePage = PageStream
 	m.activePanel = PanelSearch
@@ -43,20 +42,14 @@ func pressUppercaseX(t *testing.T, m Model) Model {
 	t.Helper()
 	nm, _ := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'X'}})
 	out := nm.(Model)
-	// X starts the downloader, whose worker writes into the test's
-	// temporary data dir. Stop it before t.TempDir's cleanup removes
-	// that dir — cleanups run last-registered first — or a job still
-	// writing makes the removal fail with "directory not empty".
 	if d := out.downloader; d != nil {
 		t.Cleanup(d.Close)
 	}
 	return out
 }
 
-// X downloads the whole list on screen — the uppercase counterpart
-// to x. Every track lands as a download job.
 func TestBulkDownloadDownloadsTheList(t *testing.T) {
-	t.Setenv("PATH", t.TempDir()) // keep the worker's exec from launching a real yt-dlp
+	t.Setenv("PATH", t.TempDir())
 	m := enqueueModel(t, 5)
 	m = pressUppercaseX(t, m)
 	if m.downloader == nil || len(m.downloader.Jobs()) != 5 {
@@ -67,8 +60,6 @@ func TestBulkDownloadDownloadsTheList(t *testing.T) {
 	}
 }
 
-// With the focus in the queue the subject is the queue, not the list
-// beside it — the same rule e follows.
 func TestBulkDownloadIgnoredFromQueuePanel(t *testing.T) {
 	m := enqueueModel(t, 5)
 	m.activePanel = PanelQueue
@@ -77,7 +68,6 @@ func TestBulkDownloadIgnoredFromQueuePanel(t *testing.T) {
 	}
 }
 
-// An album grid is releases, not tracks; there is nothing to download.
 func TestBulkDownloadSkipsAlbumGrid(t *testing.T) {
 	m := enqueueModel(t, 5)
 	m.albumMode = true
@@ -86,21 +76,17 @@ func TestBulkDownloadSkipsAlbumGrid(t *testing.T) {
 	}
 }
 
-// Already-queued tracks are not enqueued a second time.
 func TestBulkDownloadSkipsQueuedTracks(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	m := enqueueModel(t, 5)
-	m = pressUppercaseX(t, m) // queues all 5
+	m = pressUppercaseX(t, m)
 	before := len(m.downloader.Jobs())
-	m = pressUppercaseX(t, m) // all pending already — nothing new
+	m = pressUppercaseX(t, m)
 	if got := len(m.downloader.Jobs()); got != before {
 		t.Fatalf("X queued %d jobs on a second press, want it to stay at %d", got, before)
 	}
 }
 
-// Already-downloaded tracks (t.Downloaded) are skipped — in local
-// playlists, they carry file paths rather than YouTube URLs and would fail
-// if passed to yt-dlp.
 func TestBulkDownloadSkipsDownloadedTracks(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	m := enqueueModel(t, 5)
@@ -122,15 +108,12 @@ func TestBulkDownloadSkipsDownloadedTracks(t *testing.T) {
 	}
 }
 
-// e queues the whole list on screen — the reason a pasted playlist is
-// worth having, since adding a hundred tracks one Enter at a time is not.
 func TestEnqueueAllQueuesTheList(t *testing.T) {
 	m := enqueueModel(t, 5)
 	m = pressE(t, m)
 	if got := m.queue.Len(); got != 5 {
 		t.Fatalf("queue has %d tracks, want all 5", got)
 	}
-	// Playlist order must survive.
 	for i, tr := range m.queue.Tracks() {
 		if tr.ID != m.results[i].ID {
 			t.Errorf("position %d: queued %q, want %q", i, tr.ID, m.results[i].ID)
@@ -138,8 +121,6 @@ func TestEnqueueAllQueuesTheList(t *testing.T) {
 	}
 }
 
-// With the focus in the queue the subject is the queue, not the list
-// beside it — the same rule a and A follow.
 func TestEnqueueAllIgnoredFromQueuePanel(t *testing.T) {
 	m := enqueueModel(t, 5)
 	m.activePanel = PanelQueue
@@ -148,7 +129,6 @@ func TestEnqueueAllIgnoredFromQueuePanel(t *testing.T) {
 	}
 }
 
-// An album grid is releases, not tracks; there is nothing to enqueue.
 func TestEnqueueAllSkipsAlbumGrid(t *testing.T) {
 	m := enqueueModel(t, 5)
 	m.albumMode = true
@@ -157,7 +137,6 @@ func TestEnqueueAllSkipsAlbumGrid(t *testing.T) {
 	}
 }
 
-// Inside an album e queues that tracklist, not the stale search results.
 func TestEnqueueAllPrefersTheOpenTracklist(t *testing.T) {
 	m := enqueueModel(t, 5)
 	m.openAlbum = &albumForTest
@@ -171,8 +150,6 @@ func TestEnqueueAllPrefersTheOpenTracklist(t *testing.T) {
 	}
 }
 
-// a still queues an open album — it shares queueAll with e now, so this
-// guards the refactor that gave them one loop instead of two.
 func TestAlbumKeyStillQueuesTheAlbum(t *testing.T) {
 	m := enqueueModel(t, 0)
 	m.openAlbum = &albumForTest

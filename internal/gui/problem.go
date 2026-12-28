@@ -9,19 +9,14 @@ import (
 	"strings"
 )
 
-// Kinds of failure the page knows how to explain. They name what the
-// user can do something about, not where in the code it broke.
 const (
-	KindOffline     = "offline"      // no network, or a name that will not resolve
-	KindTimeout     = "timeout"      // the network is there but did not answer in time
-	KindUnavailable = "unavailable"  // removed, private, age-restricted, blocked
-	KindMissingTool = "missing-tool" // yt-dlp (or another tool) is not installed
+	KindOffline     = "offline"
+	KindTimeout     = "timeout"
+	KindUnavailable = "unavailable"
+	KindMissingTool = "missing-tool"
 	KindOther       = "other"
 )
 
-// Problem is an error the page can act on: Kind picks the message and
-// the action, Detail keeps the original text behind "Show details".
-// Wails hands the page only an error's text, so it travels as JSON.
 type Problem struct {
 	Kind   string `json:"kind"`
 	Detail string `json:"detail"`
@@ -32,7 +27,6 @@ func (p *Problem) Error() string {
 	return string(b)
 }
 
-// problem turns any error from the packages below into a Problem.
 func problem(err error) error {
 	if err == nil {
 		return nil
@@ -54,8 +48,6 @@ func kindOf(err error) string {
 		return KindOffline
 	}
 
-	// What is left only says what happened in its text: yt-dlp reports
-	// through stderr, and some callers wrap with %v, losing the chain.
 	msg := strings.ToLower(err.Error())
 	has := func(words ...string) bool {
 		for _, w := range words {

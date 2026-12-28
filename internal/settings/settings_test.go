@@ -28,9 +28,6 @@ func TestResolveLibraryDirs(t *testing.T) {
 	}
 }
 
-// Dragging a folder onto the terminal pastes its path the way the
-// terminal likes — quoted, escaped, or as a URL — and each must land as
-// the plain path.
 func TestResolveLibraryDirsAcceptsDroppedPaths(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("terminal drag-and-drop, which only the TUI does")

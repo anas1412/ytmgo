@@ -1,16 +1,5 @@
 name: ci
 
-# Format check, vet, and tests on every push and pull request.
-#
-# The gate runs with -short, which skips the tests that call YouTube
-# Music and LRCLIB. Those are worth having — they are how API drift gets
-# noticed — but they are not this repo's code, and an outage at either
-# service used to fail the build and block a release tag.
-#
-# So they run in their own job instead, which is allowed to fail: it
-# reports drift without holding anything up. The nightly schedule means
-# breakage still surfaces within a day even if nobody pushes.
-
 on:
   push:
     branches: ["**"]
@@ -44,9 +33,6 @@ jobs:
       - name: go vet
         run: go vet ./...
 
-      # The targets the release actually ships. Without this, a
-      # platform only breaks at tag time, on a runner nobody is watching
-      # — which is how POSIX-only process handling reached main.
       - name: cross-compile every supported target
         run: |
           for t in linux/amd64 linux/arm64 windows/amd64; do
@@ -54,19 +40,9 @@ jobs:
             GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -o /dev/null ./... || exit 1
           done
 
-      # -race is on the gate deliberately. Both races it would have
-      # caught — a double cmd.Wait in the player, and the downloader's
-      # worker writing job fields the UI read every frame — were in
-      # shipped code for months without a failing test.
       - name: go test
         run: go test ./... -short -race -count=1 -timeout 300s
 
-  # The shared packages on real Windows, which the Windows GUI is built
-  # on. Cross-compiling proves they build; only running them proves the
-  # Windows paths — taskkill, .exe lookup, %LOCALAPPDATA% — behave.
-  # internal/tui is left out: the TUI does not ship on Windows. No -race:
-  # on Windows it needs cgo and a C toolchain, and the Linux job already
-  # runs the same tests under it.
   windows:
     name: test (windows)
     runs-on: windows-latest
@@ -83,9 +59,6 @@ jobs:
         shell: bash
         run: go test $(go list ./internal/... | grep -v /internal/tui$) -short -count=1 -timeout 300s
 
-  # The live tests, against the real YouTube Music and LRCLIB. Not a
-  # gate: continue-on-error keeps a third-party outage from failing the
-  # run, while the job's own annotation still shows what broke.
   live:
     name: live API tests
     runs-on: ubuntu-latest
@@ -102,9 +75,5 @@ jobs:
       - name: Install mpv (player integration test)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mpv
 
-      # The whole suite, not a -run filter: two network tests are named
-      # for what they check rather than for being live
-      # (TestRecommendationsStayRelated, TestFallsBackWhenLRCLIBIsDown),
-      # and a name filter would strand them between the two jobs.
       - name: go test (live)
         run: go test ./... -count=1 -timeout 300s

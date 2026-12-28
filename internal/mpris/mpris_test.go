@@ -8,9 +8,6 @@ import (
 	"time"
 )
 
-// TestLiveBus exercises the full MPRIS surface against the real session
-// bus: property publishing, metadata, and inbound method calls. Skipped
-// when no session bus is available (CI, headless).
 func TestLiveBus(t *testing.T) {
 	if os.Getenv("DBUS_SESSION_BUS_ADDRESS") == "" {
 		t.Skip("no session bus")
@@ -57,7 +54,6 @@ func TestLiveBus(t *testing.T) {
 		t.Fatalf("Metadata missing artist: %q", md)
 	}
 
-	// Fire PlayPause at ourselves like a media key would.
 	busctl("--user", "call",
 		"org.mpris.MediaPlayer2.ytmgo", "/org/mpris/MediaPlayer2",
 		"org.mpris.MediaPlayer2.Player", "PlayPause")

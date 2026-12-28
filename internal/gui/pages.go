@@ -9,9 +9,6 @@ import (
 	"ytmgo/internal/search"
 )
 
-// PageTrack is a song on an album or artist page: a queue track, plus
-// the play count YouTube Music shows there. It goes into the queue as it
-// is; the count is left behind.
 type PageTrack struct {
 	queue.Track
 	Plays string `json:"plays"`
@@ -21,14 +18,12 @@ func (a *App) pageTracks(results []search.Result) []PageTrack {
 	out := make([]PageTrack, len(results))
 	for i, r := range results {
 		plays := r.Plays
-		// An album row's count reads "4.2M plays"; the number is enough.
 		plays = strings.TrimSuffix(plays, " plays")
 		out[i] = PageTrack{Track: a.mark([]queue.Track{r.ToTrack()})[0], Plays: plays}
 	}
 	return out
 }
 
-// AlbumPage is an album: its header and its tracks, in album order.
 type AlbumPage struct {
 	BrowseID       string      `json:"browseID"`
 	Title          string      `json:"title"`
@@ -36,11 +31,10 @@ type AlbumPage struct {
 	ArtistBrowseID string      `json:"artistBrowseID"`
 	Year           string      `json:"year"`
 	CoverURL       string      `json:"coverURL"`
-	Seconds        int         `json:"seconds"` // the whole album
+	Seconds        int         `json:"seconds"`
 	Tracks         []PageTrack `json:"tracks"`
 }
 
-// Album opens an album page, as the TUI's a does.
 func (a *App) Album(browseID string) (AlbumPage, error) {
 	if browseID == "" {
 		return AlbumPage{}, problem(errNoAlbum)
@@ -60,7 +54,6 @@ func (a *App) Album(browseID string) (AlbumPage, error) {
 	return p, nil
 }
 
-// Release is one album or single in an artist's discography.
 type Release struct {
 	BrowseID string `json:"browseID"`
 	Title    string `json:"title"`
@@ -69,8 +62,6 @@ type Release struct {
 	CoverURL string `json:"coverURL"`
 }
 
-// ArtistView is an artist's page: who they are, their most played
-// songs, and what they have released (albums, then singles and EPs).
 type ArtistView struct {
 	BrowseID    string      `json:"browseID"`
 	Name        string      `json:"name"`
@@ -82,7 +73,6 @@ type ArtistView struct {
 	Releases    []Release   `json:"releases"`
 }
 
-// Artist opens an artist page, as the TUI's A does.
 func (a *App) Artist(browseID string) (ArtistView, error) {
 	if browseID == "" {
 		return ArtistView{}, problem(errNoArtist)
@@ -101,9 +91,6 @@ func (a *App) Artist(browseID string) (ArtistView, error) {
 	return v, nil
 }
 
-// ArtistOfAlbum finds the artist a song belongs to through its album,
-// for songs saved before they carried an artist id: the album page's
-// byline links to the artist, as the TUI goes about it.
 func (a *App) ArtistOfAlbum(albumBrowseID string) (ArtistView, error) {
 	if albumBrowseID == "" {
 		return ArtistView{}, problem(errNoArtist)
@@ -123,11 +110,6 @@ var (
 	errNoArtist = errors.New("no artist page for this song")
 )
 
-// Locate fills in the artist and album page ids of a song saved without
-// them (history keeps only a song's id, title and artist; older
-// favourites and library files carry none), so its names can open
-// pages too. It searches YouTube Music for the song, once per song,
-// and takes the result that is the same song, or the first.
 func (a *App) Locate(t queue.Track) (queue.Track, error) {
 	if t.ArtistBrowseID != "" && t.AlbumBrowseID != "" {
 		return t, nil

@@ -14,8 +14,6 @@ func TestAvailable(t *testing.T) {
 	}
 }
 
-// TestLiveFrames runs the real cava and checks the frames parse. Values
-// are all zero when nothing is playing, which is still a valid frame.
 func TestLiveFrames(t *testing.T) {
 	if !Available() {
 		t.Skip("cava not installed")
@@ -42,8 +40,6 @@ func TestLiveFrames(t *testing.T) {
 	}
 }
 
-// TestOddBarsProduceFrames guards the bug where an odd bar count made
-// cava exit immediately and silently, leaving the UI waiting forever.
 func TestOddBarsProduceFrames(t *testing.T) {
 	if !Available() {
 		t.Skip("cava not installed")
@@ -69,7 +65,6 @@ func TestOddBarsProduceFrames(t *testing.T) {
 	}
 }
 
-// TestBarClamp keeps the requested bar count inside cava's limits.
 func TestBarClamp(t *testing.T) {
 	if !Available() {
 		t.Skip("cava not installed")
@@ -83,8 +78,6 @@ func TestBarClamp(t *testing.T) {
 	}
 }
 
-// TestInstallHint: a missing optional dependency must come with the
-// exact command to fix it, never a vague pointer.
 func TestInstallHint(t *testing.T) {
 	h := InstallHint()
 	if h == "" {

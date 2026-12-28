@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// The copy-link host is a setting, so it has to come back after a
-// restart — the point of putting it in the database rather than in the
-// model. A column added by migration also has to be readable on a
-// database created before it existed.
 func TestCopyLinkHostSurvivesRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ytmgo.db")
 

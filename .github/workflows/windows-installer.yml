@@ -1,11 +1,5 @@
 name: windows-installer
 
-# Builds the Windows installer, ytmgo-gui-setup.exe, and keeps it as an
-# artifact. release.yml calls it for every `v*` tag and publishes the
-# installer in the same release as the Linux binaries, so the release
-# GitHub marks "Latest" carries both apps. Run by hand, it builds a test
-# installer and publishes nothing.
-
 on:
   workflow_call:
     inputs:
@@ -20,8 +14,6 @@ permissions:
 
 jobs:
   build:
-    # Built where it runs: the installer needs makensis, and the exe is
-    # checked on the system it is for.
     runs-on: windows-latest
     defaults:
       run:
@@ -37,8 +29,6 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      # The installer's version is the release's, written into wails.json
-      # for the build; a test build is 0.0.0 and calls itself dev.
       - name: Version
         env:
           TAG: ${{ inputs.tag }}
@@ -64,8 +54,6 @@ jobs:
           choco install nsis -y --no-progress
           echo "C:\\Program Files (x86)\\NSIS" >> "$GITHUB_PATH"
 
-      # yt-dlp ships beside the app (project.nsi). The pinned build,
-      # checked against its checksum, as the app itself would fetch it.
       - name: Fetch yt-dlp
         run: |
           set -euo pipefail

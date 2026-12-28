@@ -9,9 +9,6 @@ import (
 	"testing"
 )
 
-// Output is written out by hand rather than inherited from exec.Cmd, so
-// check it keeps exec's contract: stdout returned, and a failed exit's
-// stderr on the *exec.ExitError — ytresolve shows that to the user.
 func TestOutputKeepsStderrOnFailure(t *testing.T) {
 	name, args := "sh", []string{"-c", "echo out; echo oops >&2; exit 3"}
 	if runtime.GOOS == "windows" {

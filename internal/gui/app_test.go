@@ -7,7 +7,6 @@ import (
 	"ytmgo/internal/settings"
 )
 
-// fake records what App asked the search for.
 type fake struct {
 	query string
 	limit int
@@ -42,8 +41,6 @@ func TestSearchTrimsAndUsesTheUsersLimit(t *testing.T) {
 	}
 }
 
-// A blank box is not a search: nothing goes to YouTube Music, and the
-// page gets an empty list rather than null.
 func TestBlankQueryAsksNobody(t *testing.T) {
 	a, f := app(7)
 	found, err := a.Search("   ")
@@ -58,8 +55,6 @@ func TestBlankQueryAsksNobody(t *testing.T) {
 	}
 }
 
-// A limit of zero in an old or hand-edited database falls back to the
-// default instead of asking for no results.
 func TestUnsetLimitFallsBackToDefault(t *testing.T) {
 	a, f := app(0)
 	a.Search("x")
@@ -68,8 +63,6 @@ func TestUnsetLimitFallsBackToDefault(t *testing.T) {
 	}
 }
 
-// Volume is the TUI's Default Volume: saved on every change and kept
-// within 0–100.
 func TestSetVolumeSavesWithinRange(t *testing.T) {
 	saved := -1
 	a := &App{settings: settings.Defaults(), saveSettings: func(s *settings.Settings) error {

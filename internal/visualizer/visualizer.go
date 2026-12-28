@@ -1,14 +1,3 @@
-// Package visualizer renders a spectrum by delegating the hard part —
-// audio capture, FFT and smoothing — to cava, which is packaged
-// everywhere and already solves it well.
-//
-// cava is optional. When it isn't installed (or can't reach an audio
-// source) Start fails and the caller simply doesn't offer the feature;
-// nothing else in the app is affected.
-//
-// One caveat inherited from cava: it reads the system's audio monitor,
-// so the bars react to whatever is playing on the machine, not only to
-// ytmgo.
 package visualizer
 
 import (
@@ -24,16 +13,14 @@ import (
 	"time"
 )
 
-// Frame is one snapshot of the spectrum: one value per bar, 0..100.
 type Frame []int
 
-// Visualizer runs a cava process and publishes frames.
 type Visualizer struct {
 	cmd     *exec.Cmd
 	frames  chan Frame
 	cfgPath string
 	stderr  *bytes.Buffer
-	waited  chan struct{} // closed once the reaper goroutine has Wait()ed
+	waited  chan struct{}
 
 	mu      sync.Mutex
 	latest  Frame
@@ -41,14 +28,11 @@ type Visualizer struct {
 	exitErr error
 }
 
-// Available reports whether cava is installed.
 func Available() bool {
 	_, err := exec.LookPath("cava")
 	return err == nil
 }
 
-// Start launches cava configured to emit `bars` values per frame as
-// plain text on stdout. Caller must Close when done.
 func Start(bars int) (*Visualizer, error) {
 	if !Available() {
 		return nil, fmt.Errorf("cava is not installed")
@@ -57,11 +41,8 @@ func Start(bars int) (*Visualizer, error) {
 		bars = 4
 	}
 	if bars > 512 {
-		bars = 512 // cava's own ceiling
+		bars = 512
 	}
-	// cava splits the spectrum across two channels and exits without a
-	// message when the count is odd, so round down to even here rather
-	// than leaving callers to discover it.
 	bars -= bars % 2
 
 	cfg, err := writeConfig(bars)
@@ -70,9 +51,6 @@ func Start(bars int) (*Visualizer, error) {
 	}
 
 	cmd := exec.Command("cava", "-p", cfg)
-	// Keep stderr: when cava exits early (no audio server, bad config)
-	// its message is the only clue, and a silent death would otherwise
-	// leave the UI waiting for frames forever.
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
 	stdout, err := cmd.StdoutPipe()
@@ -87,8 +65,6 @@ func Start(bars int) (*Visualizer, error) {
 
 	v := &Visualizer{cmd: cmd, cfgPath: cfg, frames: make(chan Frame, 2), stderr: &errBuf, waited: make(chan struct{})}
 	go v.read(stdout)
-	// Record why cava stopped, so the caller can report it instead of
-	// showing an empty spectrum indefinitely.
 	go func() {
 		defer close(v.waited)
 		err := cmd.Wait()
@@ -109,7 +85,6 @@ func Start(bars int) (*Visualizer, error) {
 	return v, nil
 }
 
-// Err returns why cava stopped, or nil while it is still running.
 func (v *Visualizer) Err() error {
 	if v == nil {
 		return nil
@@ -119,7 +94,6 @@ func (v *Visualizer) Err() error {
 	return v.exitErr
 }
 
-// firstLine keeps error messages to one line for the status bar.
 func firstLine(s string) string {
 	if before, _, ok := strings.Cut(s, "\n"); ok {
 		return before
@@ -127,18 +101,14 @@ func firstLine(s string) string {
 	return s
 }
 
-// Frames returns the channel of spectrum frames.
 func (v *Visualizer) Frames() <-chan Frame { return v.frames }
 
-// Latest returns the most recent frame, for renderers that would rather
-// poll than consume the channel.
 func (v *Visualizer) Latest() Frame {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return v.latest
 }
 
-// Close stops cava and removes its temporary config.
 func (v *Visualizer) Close() {
 	if v == nil {
 		return
@@ -153,9 +123,6 @@ func (v *Visualizer) Close() {
 
 	if v.cmd != nil && v.cmd.Process != nil {
 		v.cmd.Process.Kill()
-		// The reaper goroutine owns Wait(); calling it here too would be
-		// a second Wait on the same Cmd, which deadlocks. Wait for the
-		// reaper instead, with a bound so Close can never hang the UI.
 		select {
 		case <-v.waited:
 		case <-time.After(2 * time.Second):
@@ -166,9 +133,6 @@ func (v *Visualizer) Close() {
 	}
 }
 
-// read parses cava's ascii frames: values separated by ';', one line
-// per frame. Frames are dropped rather than queued when the consumer is
-// behind, so the display always shows current audio.
 func (v *Visualizer) read(stdout interface{ Read([]byte) (int, error) }) {
 	defer close(v.frames)
 	scanner := bufio.NewScanner(stdout)
@@ -190,20 +154,17 @@ func (v *Visualizer) read(stdout interface{ Read([]byte) (int, error) }) {
 		v.mu.Unlock()
 		select {
 		case v.frames <- frame:
-		default: // consumer is behind — drop, don't lag the audio
+		default:
 		}
 	}
 }
 
-// writeConfig writes a minimal cava config emitting raw ascii frames.
 func writeConfig(bars int) (string, error) {
 	dir := os.Getenv("XDG_RUNTIME_DIR")
 	if dir == "" {
 		dir = os.TempDir()
 	}
 	path := filepath.Join(dir, fmt.Sprintf("ytmgo-cava-%d.conf", os.Getpid()))
-	// Every frame re-renders the whole TUI, so the frame rate is a
-	// direct CPU cost; 20 still reads as smooth for a spectrum.
 	body := fmt.Sprintf(`[general]
 framerate = 20
 bars = %d
@@ -226,10 +187,6 @@ noise_reduction = 30
 	return path, nil
 }
 
-// InstallHint returns the exact command that installs cava on this
-// system, so a missing optional dependency is a one-line fix rather
-// than a dead end. Falls back to a generic hint when no known package
-// manager is present.
 func InstallHint() string {
 	for _, pm := range []struct{ bin, cmd string }{
 		{"pacman", "sudo pacman -S cava"},

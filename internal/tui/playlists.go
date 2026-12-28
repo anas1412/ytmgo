@@ -12,18 +12,11 @@ import (
 	"ytmgo/internal/queue"
 )
 
-// Playlists of your own, kept in the database with the GUI's: page 6
-// lists them, Enter opens one, esc steps back out. m puts the song the
-// cursor is on into one, through a picker drawn in the left panel; M
-// saves the whole list on screen as a new one, which is how a pasted
-// playlist is kept.
-
-// plPicker is m's picker, or M's name prompt, while it is open.
 type plPicker struct {
-	tracks []queue.Track // what goes in
-	what   string        // what the title calls it: a song, or "12 songs"
-	cursor int           // 0 is New playlist…, then m.playlists in order
-	naming bool          // typing the new playlist's name
+	tracks []queue.Track
+	what   string
+	cursor int
+	naming bool
 	name   textinput.Model
 }
 
@@ -37,8 +30,6 @@ func (m *Model) reloadPlaylists() {
 	m.clampPlOffset()
 }
 
-// plLen is how many rows the Playlists page lists: playlists, or the
-// open playlist's songs.
 func (m Model) plLen() int {
 	if m.plOpen != nil {
 		return len(m.plOpen.Tracks)
@@ -63,7 +54,6 @@ func (m *Model) clampPlOffset() {
 	m.plOffset = max(0, m.plOffset)
 }
 
-// openPlaylist is Enter on the list: its songs replace it.
 func (m *Model) openPlaylist() {
 	if m.db == nil || m.plCursor >= len(m.playlists) {
 		return
@@ -78,8 +68,6 @@ func (m *Model) openPlaylist() {
 	m.setStatus(fmt.Sprintf("%s — %d songs", p.Name, len(p.Tracks)))
 }
 
-// closePlaylist is esc inside one: back to the list, on the playlist
-// just left.
 func (m *Model) closePlaylist() {
 	id := m.plOpen.ID
 	m.plOpen = nil
@@ -92,7 +80,6 @@ func (m *Model) closePlaylist() {
 	m.clampPlOffset()
 }
 
-// removeFromPlaylist is d on a song of the open playlist.
 func (m *Model) removeFromPlaylist() {
 	p := m.plOpen
 	if m.db == nil || m.plCursor >= len(p.Tracks) {
@@ -109,8 +96,6 @@ func (m *Model) removeFromPlaylist() {
 	m.setStatus("Removed " + t.Title + " from " + p.Name)
 }
 
-// movePlaylistSong is ctrl+↑/↓ in an open playlist: the song moves one
-// place, and the cursor with it.
 func (m *Model) movePlaylistSong(step int) {
 	p, i := m.plOpen, m.plCursor
 	j := i + step
@@ -127,7 +112,6 @@ func (m *Model) movePlaylistSong(step int) {
 	m.movePlCursor(step)
 }
 
-// askDeletePlaylist is d on the list: it asks first, as every delete does.
 func (m *Model) askDeletePlaylist() {
 	if m.plCursor >= len(m.playlists) {
 		return
@@ -152,8 +136,6 @@ func (m *Model) deleteSelectedPlaylist() {
 	m.setStatus("Deleted playlist " + p.Name)
 }
 
-// newPlPicker makes the picker, its name field ready for when it is
-// wanted.
 func (m *Model) newPlPicker(tracks []queue.Track, what string) *plPicker {
 	in := textinput.New()
 	in.Prompt = "Name: "
@@ -166,7 +148,6 @@ func (m *Model) newPlPicker(tracks []queue.Track, what string) *plPicker {
 	return &plPicker{tracks: tracks, what: what, name: in}
 }
 
-// addToPlaylistAction is m: the picker, for the song the cursor is on.
 func (m *Model) addToPlaylistAction() tea.Cmd {
 	t, ok := m.selectedTrack()
 	if !ok {
@@ -177,9 +158,6 @@ func (m *Model) addToPlaylistAction() tea.Cmd {
 	return nil
 }
 
-// savePlaylistAction is M: the list on screen as a new playlist, named
-// after the pasted playlist or the album it is, which the name field
-// starts with.
 func (m *Model) savePlaylistAction() tea.Cmd {
 	if !m.browsingHere() || (m.albumMode && !m.streamShowsTracks()) {
 		m.setStatus("M saves a list of songs as a playlist")
@@ -214,7 +192,6 @@ func (m *Model) startNaming(name string) {
 	m.plPick.name.Focus()
 }
 
-// handlePlPickKey owns the keyboard while the picker is open.
 func (m Model) handlePlPickKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	pk := m.plPick
 	if pk.naming {
@@ -263,8 +240,6 @@ func (m Model) handlePlPickKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// addToPlaylist puts songs at the end of a playlist, leaving out those
-// it has already.
 func (m *Model) addToPlaylist(info db.PlaylistInfo, tracks []queue.Track) {
 	if m.db == nil {
 		return
@@ -294,7 +269,6 @@ func (m *Model) addToPlaylist(info db.PlaylistInfo, tracks []queue.Track) {
 	}
 }
 
-// plPickLabel is the left panel's title while the picker is open.
 func (m Model) plPickLabel() string {
 	esc := styleKeyHint.Render("[esc]")
 	if m.plPick.naming {
@@ -303,7 +277,6 @@ func (m Model) plPickLabel() string {
 	return "ADD TO PLAYLIST  " + m.plPick.what + m.hints("  "+styleKeyHint.Render("[enter]")+" add  "+esc+" cancel")
 }
 
-// renderPlPicker draws the picker where the list was.
 func (m Model) renderPlPicker(width, height int) string {
 	rowW := max(1, width-2)
 	pk := m.plPick
@@ -316,7 +289,6 @@ func (m Model) renderPlPicker(width, height int) string {
 		for _, p := range m.playlists {
 			rows = append(rows, fmt.Sprintf("%s   %d songs", p.Name, p.Count))
 		}
-		// The cursor stays in sight on a long list.
 		start := max(0, pk.cursor-height+1)
 		for i := start; i < len(rows) && i < start+height; i++ {
 			line := "  " + truncate(rows[i], rowW-2)
@@ -333,7 +305,6 @@ func (m Model) renderPlPicker(width, height int) string {
 	return result
 }
 
-// playlistsLabel is the Playlists page's panel title.
 func (m Model) playlistsLabel() string {
 	esc := styleKeyHint.Render("[esc]")
 	d := styleKeyHint.Render("[d]")
@@ -347,8 +318,6 @@ func (m Model) playlistsLabel() string {
 		m.hints("  "+styleKeyHint.Render("[enter]")+" open  "+d+" delete")
 }
 
-// renderPlaylists lists the playlists, or the open one's songs, two
-// lines a row like every other list.
 func (m Model) renderPlaylists(width, height int) string {
 	rowW := max(1, width-2)
 	n := m.plLen()

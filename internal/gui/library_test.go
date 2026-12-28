@@ -10,8 +10,6 @@ import (
 	"ytmgo/internal/search"
 )
 
-// libApp is an App whose library is files, the one given and nothing
-// else, with the scan's arguments kept.
 func libApp(t *testing.T, files ...queue.Track) (*App, *[]string) {
 	t.Helper()
 	a, _, _ := dlApp(t)
@@ -29,8 +27,6 @@ func file(t *testing.T, title, artist string) queue.Track {
 	return queue.Track{ID: path, Title: title, Artist: artist, FilePath: path, Downloaded: true}
 }
 
-// A song queued from a search before the scan plays from its file once
-// the scan finds it, and search results show ✓ for it.
 func TestLibraryMatchesSongsToFiles(t *testing.T) {
 	f := file(t, "Song", "Queen")
 	a, _ := libApp(t, f)
@@ -54,8 +50,6 @@ func TestLibraryMatchesSongsToFiles(t *testing.T) {
 	}
 }
 
-// d deletes the file, and only a library file: the page cannot name
-// any path on disk. Queued copies go back to streaming.
 func TestDeleteFileOnlyInTheLibrary(t *testing.T) {
 	f := file(t, "Song", "Queen")
 	a, _ := libApp(t, f)
@@ -81,14 +75,8 @@ func TestDeleteFileOnlyInTheLibrary(t *testing.T) {
 	}
 }
 
-// Folders are kept as the TUI keeps them, and the scan reads them all,
-// the download folder first.
 func TestLibraryFolders(t *testing.T) {
 	a, scanned := libApp(t)
-	// Adding and removing a folder rescan in the background. Each scan
-	// makes the download folder again (ResolveDownloadDir), so the test
-	// waits for all three, or one would make it while the temp folders
-	// are being deleted.
 	scans := make(chan struct{}, 3)
 	scan := a.scanLibrary
 	a.scanLibrary = func(downloads string, extra []string) ([]queue.Track, error) {
@@ -103,7 +91,7 @@ func TestLibraryFolders(t *testing.T) {
 				t.Fatal("a rescan never ran")
 			}
 		}
-		a.scanMu.Lock() // and the last has returned
+		a.scanMu.Lock()
 		a.scanMu.Unlock()
 	}()
 	picked := t.TempDir()

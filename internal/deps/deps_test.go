@@ -17,16 +17,11 @@ func write(t *testing.T, path string, mode os.FileMode) {
 	}
 }
 
-// TestSiblingBeatsPath is the whole point: install.sh puts an upstream
-// yt-dlp beside the ytmgo binary, but a packaged one in /usr/bin
-// usually sits earlier on PATH. Ours has to win without the user
-// reordering anything.
 func TestSiblingBeatsPath(t *testing.T) {
 	root := t.TempDir()
 	ours := filepath.Join(root, "app", fileName("yt-dlp"))
 	write(t, ours, 0755)
 
-	// A different, executable yt-dlp on PATH — the stale packaged one.
 	pathDir := filepath.Join(root, "usr-bin")
 	write(t, filepath.Join(pathDir, fileName("yt-dlp")), 0755)
 	t.Setenv("PATH", pathDir)
@@ -37,9 +32,6 @@ func TestSiblingBeatsPath(t *testing.T) {
 	}
 }
 
-// TestBinDirOrder: a tool ytmgo fetched itself comes after the one
-// beside the binary but before PATH, for the same reason the sibling
-// does.
 func TestBinDirOrder(t *testing.T) {
 	root := t.TempDir()
 	binDir := filepath.Join(root, "data", "bin")
@@ -61,7 +53,6 @@ func TestBinDirOrder(t *testing.T) {
 	}
 }
 
-// TestFallsBackToPath: without a sibling, whatever PATH offers is right.
 func TestFallsBackToPath(t *testing.T) {
 	root := t.TempDir()
 	pathDir := filepath.Join(root, "usr-bin")
@@ -75,15 +66,12 @@ func TestFallsBackToPath(t *testing.T) {
 	}
 }
 
-// TestNonExecutableSiblingIsIgnored: a yt-dlp that cannot be run is not
-// a yt-dlp. A half-finished download would otherwise shadow a working
-// copy on PATH.
 func TestNonExecutableSiblingIsIgnored(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows has no execute bit")
 	}
 	root := t.TempDir()
-	write(t, filepath.Join(root, "app", "yt-dlp"), 0644) // no +x
+	write(t, filepath.Join(root, "app", "yt-dlp"), 0644)
 
 	pathDir := filepath.Join(root, "usr-bin")
 	onPath := filepath.Join(pathDir, "yt-dlp")
@@ -96,8 +84,6 @@ func TestNonExecutableSiblingIsIgnored(t *testing.T) {
 	}
 }
 
-// TestNothingAnywhere: the bare name, so exec reports the failure in
-// its own words rather than this package inventing one.
 func TestNothingAnywhere(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("PATH", filepath.Join(root, "empty"))

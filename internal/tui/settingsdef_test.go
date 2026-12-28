@@ -9,10 +9,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// Hints and Autoplay have their own keys on screen — z and the player
-// bar's AUTO — so a duplicate row on the Settings page was a second
-// place to change one value. They still persist when toggled from
-// there, which is what TestKeyTogglesStillPersist checks.
 func TestSettingsDoesNotDuplicateOnScreenToggles(t *testing.T) {
 	for _, d := range settingDefs {
 		switch d.label {
@@ -22,9 +18,6 @@ func TestSettingsDoesNotDuplicateOnScreenToggles(t *testing.T) {
 	}
 }
 
-// The page reads in the order someone works through it: what plays,
-// where it lands on disk, how much is fetched, then how it looks, then
-// what leaves the app.
 func TestSettingsOrder(t *testing.T) {
 	want := []string{
 		"Playback Mode", "Default Volume",
@@ -43,8 +36,6 @@ func TestSettingsOrder(t *testing.T) {
 	}
 }
 
-// z and the autoplay control write through to the database, so removing
-// their rows from the page cost nothing.
 func TestKeyTogglesStillPersist(t *testing.T) {
 	m := worstCaseModel(t, 150, 40)
 	m.settings.ShowHints = true
@@ -65,9 +56,6 @@ func TestKeyTogglesStillPersist(t *testing.T) {
 	}
 }
 
-// The mode names say what you get. "Hybrid" named the implementation,
-// and the thing a reader actually needs to know — does this keep the
-// track on disk — was not in any of the three words.
 func TestPlaybackModeLabelsSayWhatHappens(t *testing.T) {
 	for _, tc := range []struct {
 		mode int
@@ -82,13 +70,9 @@ func TestPlaybackModeLabelsSayWhatHappens(t *testing.T) {
 			t.Errorf("mode %d reads %q, want it to mention %q", tc.mode, got, tc.want)
 		}
 	}
-	// An unrecognised value used to read "Hybrid" — the one mode that
-	// writes files — while the default is to write none.
 	if got := settings.PlaybackModeLabel(99); got != settings.PlaybackModeLabel(settings.PlaybackStream) {
 		t.Errorf("an unknown mode reads %q, want the default's label", got)
 	}
-	// Each mode is distinct on the page, or cycling looks like nothing
-	// happened.
 	seen := map[string]bool{}
 	for _, mode := range []int{settings.PlaybackStream, settings.PlaybackHybrid, settings.PlaybackOffline} {
 		l := settings.PlaybackModeLabel(mode)

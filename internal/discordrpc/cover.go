@@ -7,16 +7,11 @@ import (
 	"ytmgo/internal/ytmusic"
 )
 
-// Discord shows only pictures on the web, and a library song has none:
-// its cover is inside its file. So for a song without a cover link,
-// YouTube Music is asked once for the song, in the background, and the
-// answer, even "none", is kept for the rest of the run.
 var (
 	coverMu sync.Mutex
-	covers  = map[string]string{} // "artist|title" → cover link, "" for none
+	covers  = map[string]string{}
 	asking  = map[string]bool{}
 
-	// findCover is YouTube Music's top result for the song; tests swap it.
 	findCover = func(artist, title string) (string, error) {
 		found, err := ytmusic.Search(strings.TrimSpace(artist+" "+title), 1)
 		if err != nil || len(found) == 0 {
@@ -26,10 +21,6 @@ var (
 	}
 )
 
-// coverFor returns the cover kept for the song and true, or, the first
-// time, false at once while it asks in the background; found then gets
-// the answer. An error (offline, say) keeps nothing, so the next time
-// asks again.
 func coverFor(artist, title string, found func(string)) (string, bool) {
 	key := strings.ToLower(artist + "|" + title)
 	coverMu.Lock()

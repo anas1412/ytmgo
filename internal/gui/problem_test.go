@@ -11,9 +11,6 @@ import (
 	"testing"
 )
 
-// Each failure the page has a message for, built the way it actually
-// arrives: Go's own error types where the chain survives, and the text
-// yt-dlp prints where it does not.
 func TestKindOf(t *testing.T) {
 	dns := &url.Error{Op: "Post", URL: "https://music.youtube.com/youtubei/v1/search",
 		Err: &net.OpError{Op: "dial", Net: "tcp", Err: &net.DNSError{Err: "Temporary failure in name resolution", Name: "music.youtube.com"}}}
@@ -46,8 +43,6 @@ func (timeoutErr) Error() string   { return "Client.Timeout exceeded while await
 func (timeoutErr) Timeout() bool   { return true }
 func (timeoutErr) Temporary() bool { return true }
 
-// The page parses what crosses the binding, so it has to be JSON with
-// both fields, and nil has to stay nil.
 func TestProblemTravelsAsJSON(t *testing.T) {
 	err := problem(errors.New("yt-dlp timed out after 1m0s"))
 	var p Problem

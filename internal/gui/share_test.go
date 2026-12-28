@@ -23,7 +23,6 @@ func TestShareLink(t *testing.T) {
 	}
 }
 
-// Off, Discord hears nothing more and is cleared.
 func TestPresenceFollowsTheSetting(t *testing.T) {
 	updates, closed := 0, 0
 	a := &App{settings: settings.Defaults(), q: queue.New(), saveSettings: func(*settings.Settings) error { return nil },
@@ -36,8 +35,6 @@ func TestPresenceFollowsTheSetting(t *testing.T) {
 	}
 }
 
-// A library song has no cover on the web, so Discord gets the same
-// song's from the queue when it is there; the rest is discordrpc's.
 func TestPresenceFindsACoverForLibrarySongs(t *testing.T) {
 	var shown []string
 	a := &App{settings: settings.Defaults(), q: queue.New(),

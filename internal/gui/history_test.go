@@ -6,8 +6,6 @@ import (
 	"ytmgo/internal/db"
 )
 
-// A play comes back playable: a video id gets its watch URL, an older
-// id none; a song the library has a file for plays from it.
 func TestHistoryIsPlayable(t *testing.T) {
 	f := file(t, "Song", "Queen")
 	a, _ := libApp(t, f)

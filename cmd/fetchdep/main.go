@@ -1,8 +1,3 @@
-// Command fetchdep copies a pinned tool into a folder, for packaging:
-// the Windows release workflow runs `go run ./cmd/fetchdep yt-dlp
-// cmd/ytmgo-gui/build/bin` so the installer ships yt-dlp.exe. It goes
-// through deps.Fetch, so the release uses the same pinned build and
-// checksum as the app does.
 package main
 
 import (

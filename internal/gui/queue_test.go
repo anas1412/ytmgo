@@ -9,8 +9,6 @@ import (
 	"ytmgo/internal/settings"
 )
 
-// queueApp is an App with an empty queue whose saves are counted
-// rather than written anywhere.
 func queueApp(t *testing.T) (*App, *int) {
 	t.Helper()
 	saves := 0
@@ -46,9 +44,6 @@ func eq(a, b []string) bool {
 	return true
 }
 
-// Playing a new track puts it straight after the one playing, so what
-// was coming next still comes next; one already queued is jumped to,
-// never added twice.
 func TestPlayNow(t *testing.T) {
 	a, saves := queueApp(t)
 	a.Add(tr("a"))
@@ -68,34 +63,30 @@ func TestPlayNow(t *testing.T) {
 	}
 }
 
-// Into an empty queue, or with nothing playing yet (a restored queue),
-// the new track goes first and plays.
 func TestPlayNowWithNothingPlaying(t *testing.T) {
 	a, _ := queueApp(t)
-	a.q.LoadData([]queue.Track{tr("a"), tr("b")}, false, false, false) // as restored: current -1
+	a.q.LoadData([]queue.Track{tr("a"), tr("b")}, false, false, false)
 	s := a.PlayNow(tr("x"))
 	if !eq(ids(s), []string{"x", "a", "b"}) || s.Current != 0 {
 		t.Errorf("queue %v at %d, want [x a b] at 0", ids(s), s.Current)
 	}
 }
 
-// Repeat-one holds a track that ends by itself, but the next button
-// still moves on; at the end of the queue there is nowhere to go.
 func TestEndedSkipAndTheEnd(t *testing.T) {
 	a, _ := queueApp(t)
 	a.Add(tr("a"))
 	a.Add(tr("b"))
 	a.Jump(0)
 
-	a.CycleRepeat() // one
+	a.CycleRepeat()
 	if s := a.Ended(); !s.Moved || s.Current != 0 {
 		t.Errorf("repeat-one ended: at %d moved %v, want 0 and true", s.Current, s.Moved)
 	}
 	if s := a.Skip(); !s.Moved || s.Current != 1 {
 		t.Errorf("repeat-one skip: at %d moved %v, want 1 and true", s.Current, s.Moved)
 	}
-	a.CycleRepeat() // all
-	a.CycleRepeat() // off
+	a.CycleRepeat()
+	a.CycleRepeat()
 	if s := a.Ended(); s.Moved || s.Current != 1 {
 		t.Errorf("end of the queue: at %d moved %v, want 1 and false", s.Current, s.Moved)
 	}
@@ -115,7 +106,6 @@ func TestCycleRepeat(t *testing.T) {
 	}
 }
 
-// Removing a track before the playing one keeps the same track playing.
 func TestRemoveKeepsTheTrackPlaying(t *testing.T) {
 	a, _ := queueApp(t)
 	for _, id := range []string{"a", "b", "c"} {
@@ -128,7 +118,6 @@ func TestRemoveKeepsTheTrackPlaying(t *testing.T) {
 	}
 }
 
-// Queueing a whole list keeps its order and saves once, not per track.
 func TestAddAllSavesOnce(t *testing.T) {
 	a, saves := queueApp(t)
 	s := a.AddAll([]queue.Track{tr("a"), tr("b"), tr("c")})
@@ -144,12 +133,10 @@ func playing(s QueueState) string {
 	return s.Tracks[s.Current].ID
 }
 
-// Dragging a row moves it and slides the rest along, in either
-// direction, and whatever was playing still is.
 func TestMove(t *testing.T) {
 	a, _ := queueApp(t)
 	a.AddAll([]queue.Track{tr("a"), tr("b"), tr("c"), tr("d")})
-	a.Jump(1) // b
+	a.Jump(1)
 
 	s := a.Move(0, 2)
 	if !eq(ids(s), []string{"b", "c", "a", "d"}) || playing(s) != "b" {
@@ -159,30 +146,27 @@ func TestMove(t *testing.T) {
 	if !eq(ids(s), []string{"d", "b", "c", "a"}) || playing(s) != "b" {
 		t.Errorf("up: %v playing %q", ids(s), playing(s))
 	}
-	s = a.Move(1, 3) // the playing track itself
+	s = a.Move(1, 3)
 	if !eq(ids(s), []string{"d", "c", "a", "b"}) || playing(s) != "b" {
 		t.Errorf("moving the playing track: %v playing %q", ids(s), playing(s))
 	}
 }
 
-// A song dropped into the queue lands where it was dropped; one dropped
-// above the playing track does not change what is playing.
 func TestInsert(t *testing.T) {
 	a, _ := queueApp(t)
 	a.AddAll([]queue.Track{tr("a"), tr("b"), tr("c")})
-	a.Jump(1) // b
+	a.Jump(1)
 
 	s := a.Insert(tr("x"), 0)
 	if !eq(ids(s), []string{"x", "a", "b", "c"}) || playing(s) != "b" {
 		t.Errorf("above: %v playing %q", ids(s), playing(s))
 	}
-	s = a.Insert(tr("y"), 99) // past the end means last
+	s = a.Insert(tr("y"), 99)
 	if !eq(ids(s), []string{"x", "a", "b", "c", "y"}) {
 		t.Errorf("past the end: %v", ids(s))
 	}
 }
 
-// Dropping a song that is already queued moves it, never duplicates it.
 func TestInsertMovesAQueuedSong(t *testing.T) {
 	a, _ := queueApp(t)
 	a.AddAll([]queue.Track{tr("a"), tr("b"), tr("c"), tr("d")})
@@ -194,7 +178,6 @@ func TestInsertMovesAQueuedSong(t *testing.T) {
 	}
 }
 
-// With nothing playing (a restored queue), a drop starts nothing.
 func TestInsertWithNothingPlaying(t *testing.T) {
 	a, _ := queueApp(t)
 	a.q.LoadData([]queue.Track{tr("a")}, false, false, false)
@@ -203,8 +186,6 @@ func TestInsertWithNothingPlaying(t *testing.T) {
 	}
 }
 
-// Next is what the player shows as coming up: the following track, none
-// at the end, and none under repeat-one, where the same track plays.
 func TestNext(t *testing.T) {
 	a, _ := queueApp(t)
 	a.AddAll([]queue.Track{tr("a"), tr("b")})
@@ -220,7 +201,6 @@ func TestNext(t *testing.T) {
 	}
 }
 
-// recApp is a queueApp with a history and recommendations of its own.
 func recApp(t *testing.T, history []string, recs []search.Result) (*App, *[]string) {
 	t.Helper()
 	a, _ := queueApp(t)
@@ -240,7 +220,6 @@ const (
 	vidC = "ccccccccccc"
 )
 
-// Autoplay adds one song, and never one already in the queue.
 func TestAutoplayAddSkipsQueued(t *testing.T) {
 	a, asked := recApp(t, []string{vidA}, []search.Result{{ID: vidB, Title: "b"}, {ID: vidC, Title: "c"}})
 	a.Add(queue.Track{ID: vidB})
@@ -256,8 +235,6 @@ func TestAutoplayAddSkipsQueued(t *testing.T) {
 	}
 }
 
-// Nothing new, or nothing played yet, is an error the page can say, and
-// leaves the queue alone.
 func TestAutoplayAddWithNothingToAdd(t *testing.T) {
 	a, _ := recApp(t, []string{vidA}, []search.Result{{ID: vidB}})
 	a.Add(queue.Track{ID: vidB})
@@ -270,8 +247,6 @@ func TestAutoplayAddWithNothingToAdd(t *testing.T) {
 	}
 }
 
-// The home list is seeded from history; with nothing played there is
-// nothing to ask, and it is empty rather than an error.
 func TestRecommendations(t *testing.T) {
 	a, asked := recApp(t, []string{vidA, "/a/file.mp3", vidB}, []search.Result{{ID: vidC, Title: "c"}})
 	got, err := a.Recommendations()
@@ -309,8 +284,6 @@ func idsAt(s QueueState, idx []int) string {
 	return strings.Join(out, " ")
 }
 
-// Added songs come next, in the order added, as Spotify's queue; the
-// state says where each landed, and lists the queue as it plays.
 func TestAddGoesNext(t *testing.T) {
 	a, _ := queueApp(t)
 	a.AddAll([]queue.Track{{ID: "a"}, {ID: "b"}, {ID: "c"}})
@@ -328,7 +301,6 @@ func TestAddGoesNext(t *testing.T) {
 	}
 }
 
-// Play on an album plays its first song now, the rest next.
 func TestPlayAll(t *testing.T) {
 	a, _ := queueApp(t)
 	a.AddAll([]queue.Track{{ID: "a"}, {ID: "b"}})
@@ -337,7 +309,6 @@ func TestPlayAll(t *testing.T) {
 	if idsAt(s, []int{s.Current}) != "p1" || idsAt(s, s.Upcoming) != "p2 b" || idsAt(s, s.Played) != "a" {
 		t.Fatalf("playing %q, upcoming %q, played %q", idsAt(s, []int{s.Current}), idsAt(s, s.Upcoming), idsAt(s, s.Played))
 	}
-	// With nothing playing, the songs go at the end, and the first plays.
 	b, _ := queueApp(t)
 	b.AddAll([]queue.Track{{ID: "a"}})
 	if s := b.PlayAll([]queue.Track{{ID: "p1"}, {ID: "p2"}}); idsAt(s, []int{s.Current}) != "p1" {
@@ -345,8 +316,6 @@ func TestPlayAll(t *testing.T) {
 	}
 }
 
-// Every change counts the version up, so the page can tell a late event
-// from the answer it already has.
 func TestQueueVersion(t *testing.T) {
 	a, _, _ := dlApp(t)
 	v0 := a.Queue().Version

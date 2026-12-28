@@ -28,8 +28,6 @@ func pagesApp() *App {
 	}
 }
 
-// An album page: its tracks in order, the whole length, and the play
-// counts without the word.
 func TestAlbum(t *testing.T) {
 	p, err := pagesApp().Album("MPREb_x")
 	if err != nil {
@@ -49,15 +47,12 @@ func TestArtistAndArtistOfAlbum(t *testing.T) {
 	if err != nil || len(v.Songs) != 1 || len(v.Releases) != 1 || v.Releases[0].BrowseID != "MPREb_x" {
 		t.Fatalf("%+v, %v", v, err)
 	}
-	// Through the album, for a song that never carried an artist id.
 	v, err = a.ArtistOfAlbum("MPREb_x")
 	if err != nil || v.BrowseID != "UCa" {
 		t.Errorf("via album: %+v, %v", v, err)
 	}
 }
 
-// A pasted playlist link is read as the playlist, with its title and
-// what was not found; anything else is searched.
 func TestSearchPlaylistLink(t *testing.T) {
 	a := pagesApp()
 	var gotRef search.PlaylistRef
@@ -75,8 +70,6 @@ func TestSearchPlaylistLink(t *testing.T) {
 	}
 }
 
-// A song saved without page ids gets them from a search for it, made
-// once: the result that is the same song, though not the first.
 func TestLocate(t *testing.T) {
 	searches := 0
 	a := &App{settings: settings.Defaults(), search: func(q string, limit int) ([]search.Result, error) {
@@ -96,7 +89,6 @@ func TestLocate(t *testing.T) {
 	if searches != 1 {
 		t.Errorf("searched %d times, want once", searches)
 	}
-	// A song that has both ids asks nobody.
 	if _, err := a.Locate(queue.Track{AlbumBrowseID: "a", ArtistBrowseID: "b"}); err != nil || searches != 1 {
 		t.Errorf("searched for a song with its ids: %d, %v", searches, err)
 	}

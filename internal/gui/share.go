@@ -8,9 +8,6 @@ import (
 	"ytmgo/internal/ytmusic"
 )
 
-// ShareLink is t's link for sharing, the TUI's u: on youtube.com, or on
-// music.youtube.com with Copy Link As. Empty for a song with no link, a
-// local file or an old history entry.
 func (a *App) ShareLink(t queue.Track) string {
 	if !ytmusic.IsVideoID(t.ID) {
 		return ""
@@ -20,7 +17,6 @@ func (a *App) ShareLink(t queue.Track) string {
 	return ytmusic.ShareURL(t.ID, a.settings.CopyMusicLinks)
 }
 
-// SetCopyMusicLinks sets which site copied links point to, and saves it.
 func (a *App) SetCopyMusicLinks(music bool) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -29,10 +25,6 @@ func (a *App) SetCopyMusicLinks(music bool) bool {
 	return music
 }
 
-// Presence tells Discord what is playing, as the TUI does: the song,
-// with its elapsed time while it plays, or "Browsing Music" with
-// nothing (t nil). It connects on the first call after Discord starts,
-// and does nothing while Discord RPC is off in Settings.
 func (a *App) Presence(t *queue.Track, playing bool, position float64) {
 	a.mu.Lock()
 	on := a.settings.DiscordRPCEnabled
@@ -48,10 +40,6 @@ func (a *App) Presence(t *queue.Track, playing bool, position float64) {
 	a.discord.update(t, playing, position)
 }
 
-// publicCover is a cover Discord can show for a song with none of its
-// own, a library file: the same song's, when the queue or the
-// favourites carry it with one. Failing that, discordrpc asks YouTube
-// Music, for the TUI as for this app.
 func (a *App) publicCover(t queue.Track) string {
 	key := library.MatchKey(t)
 	a.mu.Lock()
@@ -64,8 +52,6 @@ func (a *App) publicCover(t queue.Track) string {
 	return ""
 }
 
-// SetDiscord turns Discord RPC on or off, and saves it. Off clears what
-// Discord shows.
 func (a *App) SetDiscord(on bool) bool {
 	a.mu.Lock()
 	a.settings.DiscordRPCEnabled = on
@@ -77,7 +63,6 @@ func (a *App) SetDiscord(on bool) bool {
 	return on
 }
 
-// discord is discordrpc, which tests replace.
 type discord struct {
 	update func(t *queue.Track, playing bool, position float64)
 	close  func()
@@ -86,7 +71,7 @@ type discord struct {
 var realDiscord = &discord{
 	update: func(t *queue.Track, playing bool, position float64) {
 		if discordrpc.Init() != nil {
-			return // not running; the next call tries again
+			return
 		}
 		if t == nil {
 			discordrpc.ShowIdle()

@@ -15,48 +15,25 @@ import (
 	"ytmgo/internal/ytmusic"
 )
 
-// Card is one tile on a home shelf. Kind says what opens: "album" and
-// "playlist" open a page by ID, "artist" the artist's page, and "song"
-// plays Track.
 type Card struct {
 	Kind     string       `json:"kind"`
 	ID       string       `json:"id"`
 	Title    string       `json:"title"`
 	Subtitle string       `json:"subtitle"`
 	CoverURL string       `json:"coverURL"`
-	Track    *queue.Track `json:"track"` // songs only
+	Track    *queue.Track `json:"track"`
 }
 
-// Shelf is a titled row of cards.
 type Shelf struct {
 	Title     string `json:"title"`
 	Strapline string `json:"strapline"`
 	Cards     []Card `json:"cards"`
 }
 
-// HomeView is Home: shelves made of your own listening. YouTube
-// Music's home, signed out, is regional, made for wherever the request
-// comes from, so none of it is used. "Recommended for you" is the
-// page's own, from Recommendations.
 type HomeView struct {
 	Shelves []Shelf `json:"shelves"`
 }
 
-// Home builds the shelves, in this order, leaving out any that would be
-// empty:
-//
-//   - New releases: what the artists you follow put out this year or
-//     last, newest first.
-//   - Your top artists: the ones History has you playing most.
-//   - More from …: the top songs of the followed artists you play most.
-//   - Fans also like: artists like the ones you follow, the ones liked
-//     by most of them first.
-//   - Jump back in: albums and playlists played lately, past the quick
-//     tiles.
-//   - Liked albums.
-//
-// Artist pages are fetched six at a time and kept for an hour, so Home
-// is quick after the first time.
 func (a *App) Home() (HomeView, error) {
 	var followed []db.Saved
 	if a.loadSaved != nil {
@@ -72,8 +49,6 @@ func (a *App) Home() (HomeView, error) {
 	for _, f := range followed {
 		ids = append(ids, f.ID)
 	}
-	// The top artists' pages are found through a song of theirs, as Go
-	// to artist does for a song that came without the id.
 	found := make([]string, len(top))
 	var wg sync.WaitGroup
 	for i, e := range top {
@@ -91,8 +66,6 @@ func (a *App) Home() (HomeView, error) {
 	}
 	pages := a.artistPages(ids)
 	if len(pages) == 0 && len(ids) > 0 {
-		// Every fetch failed: offline, most likely. The page says so
-		// rather than showing only what is on disk as if that were all.
 		_, err := a.artistPage(ids[0])
 		return HomeView{}, problem(err)
 	}
@@ -119,7 +92,6 @@ func (a *App) Home() (HomeView, error) {
 	}
 	add("Your top artists", "From what you play most", tops)
 
-	// The followed artists you play most, each a shelf of their songs.
 	byPlays := append([]db.Saved{}, followed...)
 	sort.SliceStable(byPlays, func(i, j int) bool { return counts[artistKey(byPlays[i].Title)] > counts[artistKey(byPlays[j].Title)] })
 	for _, f := range byPlays[:min(moreFromShelves, len(byPlays))] {
@@ -160,18 +132,12 @@ func (a *App) Home() (HomeView, error) {
 }
 
 const (
-	homeHistory     = 500 // plays read for the top artists
+	homeHistory     = 500
 	topArtists      = 8
 	moreFromShelves = 3
 	shelfSize       = 12
 )
 
-// newReleases is what the followed artists put out this year or last,
-// newest first, at most a shelf of it. A release on two of their pages
-// shows once.
-//
-// ponytail: years only, as artist pages give no dates; within a year
-// the order is each page's own, newest first.
 func (a *App) newReleases(followed []db.Saved, pages map[string]ytmusic.ArtistPage) []Card {
 	since := strconv.Itoa(time.Now().Year() - 1)
 	var rel []ytmusic.Album
@@ -187,7 +153,7 @@ func (a *App) newReleases(followed []db.Saved, pages map[string]ytmusic.ArtistPa
 	sort.SliceStable(rel, func(i, j int) bool { return rel[i].Released > rel[j].Released })
 	var cards []Card
 	for _, al := range rel[:min(shelfSize*2, len(rel))] {
-		kind := al.Year // "Single" or "EP"; an album's is its year
+		kind := al.Year
 		if kind == al.Released {
 			kind = "Album"
 		}
@@ -196,8 +162,6 @@ func (a *App) newReleases(followed []db.Saved, pages map[string]ytmusic.ArtistPa
 	return cards
 }
 
-// similarArtists are the followed artists' "Fans might also like",
-// those more of them list first, without the ones already followed.
 func similarArtists(followed []db.Saved, pages map[string]ytmusic.ArtistPage, isFollowed map[string]bool) []Card {
 	count := map[string]int{}
 	var order []ytmusic.HomeItem
@@ -220,8 +184,6 @@ func similarArtists(followed []db.Saved, pages map[string]ytmusic.ArtistPage, is
 	return cards
 }
 
-// playsByArtist counts plays by artist, and picks the most played
-// artists with a play of theirs each to find their page by.
 func playsByArtist(plays []db.PlayHistoryEntry) (map[string]int, []db.PlayHistoryEntry) {
 	counts := map[string]int{}
 	first := map[string]db.PlayHistoryEntry{}
@@ -248,8 +210,6 @@ func playsByArtist(plays []db.PlayHistoryEntry) (map[string]int, []db.PlayHistor
 	return counts, top
 }
 
-// artistKey is the first artist of a byline, "Daft Punk" of "Daft
-// Punk, Pharrell Williams", in lower case, to count plays by.
 func artistKey(byline string) string {
 	for _, sep := range []string{",", " & ", " feat", " ft.", " x "} {
 		if i := strings.Index(strings.ToLower(byline), sep); i > 0 {
@@ -259,7 +219,6 @@ func artistKey(byline string) string {
 	return strings.ToLower(strings.TrimSpace(byline))
 }
 
-// artistPage is an artist's page, fetched at most once an hour.
 func (a *App) artistPage(id string) (ytmusic.ArtistPage, error) {
 	a.pagesMu.Lock()
 	c, ok := a.pageCache[id]
@@ -285,15 +244,11 @@ type cachedPage struct {
 	at   time.Time
 }
 
-// artistPages fetches pages six at a time; the ones that fail are left
-// out.
 func (a *App) artistPages(ids []string) map[string]ytmusic.ArtistPage {
 	out := map[string]ytmusic.ArtistPage{}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 6)
-	// An artist can be listed twice (followed, and in the top artists);
-	// fetched at the same moment, both would miss the cache.
 	for _, id := range slices.Compact(slices.Sorted(slices.Values(ids))) {
 		wg.Go(func() {
 			sem <- struct{}{}
@@ -309,8 +264,6 @@ func (a *App) artistPages(ids []string) map[string]ytmusic.ArtistPage {
 	return out
 }
 
-// PlaylistPage is a YouTube Music playlist opened from the home: its
-// title and its songs.
 type PlaylistPage struct {
 	ID      string      `json:"id"`
 	Title   string      `json:"title"`
@@ -318,8 +271,6 @@ type PlaylistPage struct {
 	Tracks  []PageTrack `json:"tracks"`
 }
 
-// Playlist opens a YouTube Music playlist by its id, with or without
-// the VL its page id carries.
 func (a *App) Playlist(id string) (PlaylistPage, error) {
 	title, results, _, err := a.playlist(search.PlaylistRef{Source: "youtube", ID: strings.TrimPrefix(id, "VL")})
 	if err != nil {

@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=1920, height=1080" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
     <style>
-      /* ytmgo's own dark palette (internal/tui/theme.go, adaptive()). */
       :root {
         --page: #0a0a0f;
         --win: #111118;
@@ -47,7 +46,6 @@
         inset: 0;
       }
 
-      /* ---- the >_y mark (first and last frame) ---- */
       #logo {
         position: absolute;
         inset: 0;
@@ -61,7 +59,6 @@
         height: 300px;
       }
 
-      /* ---- terminal window ---- */
       #win {
         position: absolute;
         top: 36px;
@@ -264,7 +261,6 @@
         width: 22px;
         height: 6%;
         border-radius: 2px 2px 0 0;
-        /* colour maps to absolute height, like the app's stacked blocks */
         background: linear-gradient(to top, var(--accent) 0 50px, var(--mint) 50px 110px, var(--pink) 110px);
         background-size: 100% 172px;
         background-position: bottom;
@@ -542,7 +538,6 @@
       const D = 12;
       const tl = gsap.timeline({ paused: true });
 
-      // Seek-safe typing: text is a pure function of tween progress.
       function type(el, str, at, dur) {
         const p = { n: 0 };
         tl.to(p, {
@@ -558,7 +553,6 @@
         tl.to(p, { s: to, duration: dur, ease: "none", onUpdate: () => (el.textContent = fmt(p.s)) }, at);
       }
 
-      // ---------- blinking cursors (1s period, phase locked to absolute time) ----------
       for (let t = 0; t < D; t += 1) {
         tl.set("#under", { opacity: 1 }, t).set("#under", { opacity: 0 }, t + 0.5);
       }
@@ -566,7 +560,6 @@
         tl.set("#caret", { opacity: 1 }, t).set("#caret", { opacity: 0 }, t + 0.5);
       }
 
-      // ---------- open: mark gives way to the window (0.7 → 1.6) ----------
       tl.fromTo("#logo svg", { scale: 1, opacity: 1 }, { scale: 0.55, opacity: 0, duration: 0.5, ease: "power2.in" }, 0.7);
       tl.fromTo(
         "#win",
@@ -580,17 +573,14 @@
         { opacity: 1, y: 0, duration: 0.45, ease: "power3.out", stagger: 0.05 },
         1.1
       );
-      // results rows start hidden, cascade in once the query lands
       tl.set(["#results .row", "#nowq"], { opacity: 0, x: -24 }, 0);
       tl.set(["#hl", "#ptrack"], { opacity: 0 }, 0);
       tl.set("#enter", { opacity: 0, scale: 0.6 }, 0);
 
-      // ---------- search (1.8 → 3.3) ----------
       tl.set("#ph", { opacity: 1 }, 0).set("#ph", { opacity: 0 }, 1.8);
       type(document.getElementById("query"), "night drive", 1.8, 0.95);
       tl.to("#results .row", { opacity: 1, x: 0, duration: 0.4, ease: "power3.out", stagger: 0.07 }, 2.8);
 
-      // ---------- pick a track (3.5 → 4.4) ----------
       const rows = document.querySelectorAll("#results .row");
       const hlOn = (i, at) => {
         tl.to("#hl", { y: i * 68, duration: 0.18, ease: "power2.out" }, at);
@@ -607,7 +597,6 @@
       tl.to("#enter", { y: 4, boxShadow: "0 0px 0 #b9b9c8", duration: 0.08, yoyo: true, repeat: 1 }, 4.6);
       tl.to("#enter", { opacity: 0, scale: 0.9, duration: 0.25 }, 5.3);
 
-      // ---------- it plays (4.7 → 10.4) ----------
       const PLAY = 4.7;
       tl.to("#pempty", { opacity: 0, duration: 0.15 }, PLAY);
       tl.to("#ptrack", { opacity: 1, duration: 0.15 }, PLAY);
@@ -629,7 +618,6 @@
       tl.fromTo("#knob", { x: 0 }, { x: trackW * 0.22, duration: 5.7, ease: "none" }, PLAY);
       count(document.getElementById("tnow"), 0, 38, PLAY, 5.7);
 
-      // lyrics: current line lights up and the column scrolls under it
       const lns = document.querySelectorAll("#lyrics .ln");
       const LYR = [PLAY + 0.2, 6.1, 7.3, 8.5, 9.7];
       LYR.forEach((at, k) => {
@@ -639,7 +627,6 @@
         if (cur > 1) tl.to(lns[cur - 1], { color: "#6e6e82", fontWeight: 400, duration: 0.2 }, at);
       });
 
-      // visualizer: seeded, bass-weighted bars
       let seed = 1337;
       const rnd = () => {
         seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
@@ -662,7 +649,6 @@
         tl.to(b, { height: "6%", duration: 0.3, ease: "power2.in" }, END);
       }
 
-      // ---------- close: window folds back into the mark (10.4 → 11.3) ----------
       tl.to(
         ["#p-footer", "#p-player", "#p-lyrics", "#p-viz", "#p-queue", "#p-results", "#p-search"],
         { opacity: 0, y: -12, duration: 0.3, ease: "power2.in", stagger: 0.03 },

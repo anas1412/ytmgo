@@ -7,16 +7,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Theme names the palette the UI draws with.
-//
-// ytmgo and terminal both take their cue from the terminal and paint no
-// background of their own, so they inherit whatever it has —
-// transparency and background images included. ytmgo is the app's own
-// colours, picking light or dark values from the terminal's background;
-// terminal borrows the terminal's ANSI slots outright. The named schemes
-// below are complete colour schemes and do paint their background, which
-// is what lets a dark scheme stay readable on a light terminal and the
-// other way round.
 type Theme string
 
 const (
@@ -24,25 +14,22 @@ const (
 	ThemeTerminal Theme = "terminal"
 )
 
-// scheme is one colour scheme, written in the roles the UI needs rather
-// than in the sixteen ANSI slots, so each entry says what it means.
 type scheme struct {
 	name    Theme
-	bg      string // window background
-	panel   string // panel and surface fill
-	hover   string // selection and input fill
+	bg      string
+	panel   string
+	hover   string
 	border  string
 	text    string
-	dim     string // scroll hints, inactive
-	mid     string // secondary text
+	dim     string
+	mid     string
 	title   string
-	primary string // accent, focus, header, progress
-	active  string // playing, complete
-	danger  string // error, destructive
-	warn    string // warning, downloading
+	primary string
+	active  string
+	danger  string
+	warn    string
 }
 
-// schemes are offered in the settings cycle in this order.
 var schemes = []scheme{
 	{
 		name: "gruvbox", bg: "#282828", panel: "#32302f", hover: "#504945",
@@ -100,7 +87,6 @@ var schemes = []scheme{
 	},
 }
 
-// themeOrder is every option the settings row cycles through.
 var themeOrder = func() []Theme {
 	out := []Theme{ThemeTerminal, ThemeYtmgo}
 	for _, s := range schemes {
@@ -109,14 +95,7 @@ var themeOrder = func() []Theme {
 	return out
 }()
 
-// ParseTheme maps a stored setting back to a Theme, falling back to the
-// default for anything unrecognised (a hand-edited config, or a scheme
-// dropped in a later version).
 func ParseTheme(s string) Theme {
-	// The ytmgo palette shipped as "auto" before it was named after the
-	// app. Configs written then still say that, and must keep resolving
-	// to the palette those users have been looking at — not fall through
-	// to the default, which is a different theme now.
 	if s == "auto" {
 		return ThemeYtmgo
 	}
@@ -128,7 +107,6 @@ func ParseTheme(s string) Theme {
 	return ThemeTerminal
 }
 
-// ThemeDesc is the one-line explanation shown under the settings row.
 func ThemeDesc(t Theme) string {
 	switch t {
 	case ThemeYtmgo:
@@ -140,18 +118,10 @@ func ThemeDesc(t Theme) string {
 	}
 }
 
-// paintBackground reports whether the active theme owns the backdrop.
-// Nothing paints it on a dark terminal, so transparency survives under
-// every theme. The fill exists only for a light terminal, where a named
-// scheme's pale foregrounds would otherwise be read against white.
 var paintBackground bool
 
-// detectedDark is the terminal's own background, sampled once before any
-// theme can overwrite it, so the ytmgo palette has something to return
-// to after a named scheme has forced a value.
 var detectedDark = true
 
-// palette is one complete set of UI colours.
 type palette struct {
 	bg, bgPanel, bgSurface, bgHover lipgloss.TerminalColor
 	border, borderFoc               lipgloss.TerminalColor
@@ -161,16 +131,9 @@ type palette struct {
 	errColor, warning, header       lipgloss.TerminalColor
 	barFill, barEmpty               lipgloss.TerminalColor
 
-	// onAccent is text written on top of the accent — the selected row's
-	// fill. Every other colour here was chosen to read against the
-	// background, and a pastel accent is nowhere near it: on the cursor
-	// row the title was landing at 1.6:1 and, while playing, at 1.0:1.
 	onAccent lipgloss.TerminalColor
 }
 
-// srgbLuminance is the WCAG relative luminance of a "#rrggbb" string.
-// Parsed here rather than read back from lipgloss, whose colours do not
-// resolve to RGB without a renderer.
 func srgbLuminance(hex string) float64 {
 	v := func(i int) float64 {
 		n, err := strconv.ParseInt(hex[i:i+2], 16, 0)
@@ -186,8 +149,6 @@ func srgbLuminance(hex string) float64 {
 	return 0.2126*v(1) + 0.7152*v(3) + 0.0722*v(5)
 }
 
-// contrastRatio is the WCAG ratio between two "#rrggbb" colours: 1 for
-// identical, 21 for black on white.
 func contrastRatio(fg, bg string) float64 {
 	a, b := srgbLuminance(fg), srgbLuminance(bg)
 	if a < b {
@@ -196,9 +157,6 @@ func contrastRatio(fg, bg string) float64 {
 	return (a + 0.05) / (b + 0.05)
 }
 
-// readableOn returns whichever candidate stands out most against bg.
-// A scheme's accent may be a pale pastel or a deep violet, so which of
-// its own colours reads on it is a per-scheme answer, not a constant.
 func readableOn(bg string, candidates ...string) string {
 	best, bestRatio := candidates[0], 0.0
 	for _, c := range candidates {
@@ -209,16 +167,8 @@ func readableOn(bg string, candidates ...string) string {
 	return best
 }
 
-// minSelectedContrast is the floor the cursor row's text must clear
-// against the accent behind it. WCAG asks 4.5 for body text; the row is
-// bold, and 4.5 is what actually reads in a terminal.
 const minSelectedContrast = 4.5
 
-// onAccentFor picks what to write on a scheme's selection fill: one of
-// the scheme's own ends when it reads there, and plain black or white
-// when neither does. Solarized-light needs the fallback — its violet
-// sits mid-luminance, so its own paper and ink both stop short of the
-// floor and only an extreme clears it.
 func onAccentFor(s scheme) string {
 	own := readableOn(s.primary, s.bg, s.title)
 	if contrastRatio(own, s.primary) >= minSelectedContrast {
@@ -227,7 +177,6 @@ func onAccentFor(s scheme) string {
 	return readableOn(s.primary, "#000000", "#ffffff")
 }
 
-// palette expands a scheme's roles into every colour the UI draws with.
 func (s scheme) palette() palette {
 	c := func(v string) lipgloss.TerminalColor { return lipgloss.Color(v) }
 	return palette{
@@ -242,10 +191,6 @@ func (s scheme) palette() palette {
 	}
 }
 
-// adaptive keeps ytmgo's own violet-and-mint identity, with a second set
-// of values for light terminals. The light values are not the dark ones
-// lightened: on white the neons wash out, so each is darkened until it
-// carries enough contrast against a pale background.
 func adaptive() palette {
 	c := func(light, dark string) lipgloss.TerminalColor {
 		return lipgloss.AdaptiveColor{Light: light, Dark: dark}
@@ -269,18 +214,13 @@ func adaptive() palette {
 		done:      c("#047857", "#06d6a0"),
 		errColor:  c("#be123c", "#f72585"),
 		warning:   c("#b45309", "#f4a261"),
-		// The accent is a deep violet in both variants, so white reads
-		// on it either way — 8.0:1 light, 6.7:1 dark.
-		onAccent: c("#ffffff", "#ffffff"),
-		header:   c("#6d28d9", "#7c3aed"),
-		barFill:  c("#6d28d9", "#7c3aed"),
-		barEmpty: c("#d4d2dd", "#2a2a3e"),
+		onAccent:  c("#ffffff", "#ffffff"),
+		header:    c("#6d28d9", "#7c3aed"),
+		barFill:   c("#6d28d9", "#7c3aed"),
+		barEmpty:  c("#d4d2dd", "#2a2a3e"),
 	}
 }
 
-// terminalScheme draws from the ANSI slots the terminal fills in from
-// whatever scheme it is running, so ytmgo matches gruvbox, nord,
-// solarized and the rest without knowing anything about them.
 func terminalScheme() palette {
 	a := func(n string) lipgloss.TerminalColor { return lipgloss.Color(n) }
 	return palette{
@@ -291,16 +231,10 @@ func terminalScheme() palette {
 		playing: a("6"), download: a("3"), done: a("2"),
 		errColor: a("1"), warning: a("3"), header: a("5"),
 		barFill: a("5"), barEmpty: a("8"),
-		// The terminal owns these slots, so nothing here can be
-		// measured. Slot 0 is black in every convention, light schemes
-		// included, which makes it the safe partner for a chromatic
-		// magenta selection — the terminal's own reverse video.
 		onAccent: a("0"),
 	}
 }
 
-// setPalette copies a palette into the colour variables the styles are
-// built from.
 func setPalette(p palette) {
 	colorBg, colorBgPanel, colorBgSurface, colorBgHover = p.bg, p.bgPanel, p.bgSurface, p.bgHover
 	colorBorder, colorBorderFoc = p.border, p.borderFoc
@@ -312,7 +246,6 @@ func setPalette(p palette) {
 	colorOnAccent = p.onAccent
 }
 
-// ApplyTheme installs a theme and rebuilds every style against it.
 func ApplyTheme(t Theme) {
 	switch t {
 	case ThemeTerminal:
@@ -325,18 +258,12 @@ func ApplyTheme(t Theme) {
 	default:
 		for _, s := range schemes {
 			if s.name == t {
-				// Every named scheme is dark, so on a dark terminal its
-				// foregrounds already read correctly against the bare
-				// backdrop — leaving it unpainted is what lets the
-				// terminal's transparency show through the whole UI.
-				// A light terminal still needs the fill.
 				paintBackground = !detectedDark
 				setPalette(s.palette())
 				buildStyles()
 				return
 			}
 		}
-		// Unknown name: fall back rather than leave the UI half-built.
 		ApplyTheme(ThemeTerminal)
 		return
 	}
@@ -344,8 +271,6 @@ func ApplyTheme(t Theme) {
 }
 
 func init() {
-	// Sample the terminal before anything can force a mode, then build
-	// once so the package is usable even if no theme is applied later.
 	detectedDark = lipgloss.HasDarkBackground()
 	ApplyTheme(ThemeTerminal)
 }

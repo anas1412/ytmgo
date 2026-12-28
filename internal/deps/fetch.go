@@ -14,27 +14,17 @@ import (
 	"strings"
 )
 
-// pin is one exact build of a tool that Fetch may install.
 type pin struct {
 	url    string
 	sha256 string
-	// files maps a path suffix inside a zip to the file it is installed
-	// as. Nil means the download is the tool itself.
-	files map[string]string
+	files  map[string]string
 }
 
-// CanFetch reports whether Fetch has a build of the tool to install:
-// on Windows, yes; elsewhere the package manager provides the tools.
 func CanFetch(name string) bool {
 	_, ok := pins[name]
 	return ok
 }
 
-// Fetch downloads the named tool into BinDir, where Path finds it next.
-// The download is checked against a pinned SHA-256 before anything is
-// installed; on any failure nothing is left behind. progress, if not
-// nil, is called as bytes arrive (total is -1 when the server does not
-// say).
 func Fetch(ctx context.Context, name string, progress func(done, total int64)) error {
 	p, ok := pins[name]
 	if !ok {
@@ -47,7 +37,6 @@ func Fetch(ctx context.Context, name string, progress func(done, total int64)) e
 	if err := fetch(ctx, p, name, dir, progress); err != nil {
 		return err
 	}
-	// Path caches its answers; the next call must see the new copy.
 	mu.Lock()
 	clear(resolved)
 	mu.Unlock()
@@ -99,8 +88,6 @@ func fetch(ctx context.Context, p pin, name, dir string, progress func(done, tot
 	return installFromZip(tmp.Name(), dir, p.files)
 }
 
-// installFromZip extracts every wanted member, and only installs them
-// once all are out, so a broken archive installs none of them.
 func installFromZip(archive, dir string, files map[string]string) error {
 	zr, err := zip.OpenReader(archive)
 	if err != nil {
@@ -108,7 +95,7 @@ func installFromZip(archive, dir string, files map[string]string) error {
 	}
 	defer zr.Close()
 
-	staged := map[string]string{} // staged temp file -> final path
+	staged := map[string]string{}
 	defer func() {
 		for tmp := range staged {
 			os.Remove(tmp)
@@ -164,7 +151,6 @@ func extract(f *zip.File, dir string) (string, error) {
 	return out.Name(), nil
 }
 
-// install moves a finished file into place, executable.
 func install(tmp, final string) error {
 	if err := os.Chmod(tmp, 0755); err != nil {
 		return err

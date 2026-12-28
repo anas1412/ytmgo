@@ -5,28 +5,21 @@ import (
 	"sync"
 )
 
-// Track represents a music track
 type Track struct {
-	ID             string `json:"id"` // YouTube video ID
+	ID             string `json:"id"`
 	Title          string `json:"title"`
 	Artist         string `json:"artist"`
-	Album          string `json:"album,omitempty"` // album title (empty when unknown)
-	Duration       string `json:"duration"`        // human readable e.g. "3:45"
-	DurationSec    int    `json:"duration_sec"`    // seconds
-	FilePath       string `json:"file_path"`       // local path once downloaded
+	Album          string `json:"album,omitempty"`
+	Duration       string `json:"duration"`
+	DurationSec    int    `json:"duration_sec"`
+	FilePath       string `json:"file_path"`
 	Downloaded     bool   `json:"downloaded"`
-	URL            string `json:"url"`                        // original youtube URL/query
-	CoverURL       string `json:"cover_url"`                  // album art URL (empty = use YouTube thumbnail)
-	AlbumBrowseID  string `json:"album_browse_id,omitempty"`  // album page id (MPREb_…); empty = unknown/legacy
-	ArtistBrowseID string `json:"artist_browse_id,omitempty"` // artist page id (UC…); empty = unknown/legacy
+	URL            string `json:"url"`
+	CoverURL       string `json:"cover_url"`
+	AlbumBrowseID  string `json:"album_browse_id,omitempty"`
+	ArtistBrowseID string `json:"artist_browse_id,omitempty"`
 }
 
-// PlayURL returns the source that playback should use for this track:
-// the local file path when the track is already downloaded and the
-// file exists on disk, falling back to the original streaming URL
-// otherwise. Centralising this logic here prevents the bug class
-// where one call site uses t.URL directly and bypasses the local
-// file even when t.FilePath is set.
 func (t Track) PlayURL() string {
 	if t.Downloaded && t.FilePath != "" {
 		return t.FilePath
@@ -34,19 +27,16 @@ func (t Track) PlayURL() string {
 	return t.URL
 }
 
-// Queue manages the ordered list of tracks
 type Queue struct {
 	mu           sync.RWMutex
 	tracks       []Track
-	currentIndex int // -1 means nothing playing
+	currentIndex int
 	shuffle      bool
-	repeat       bool  // repeat current track
-	repeatAll    bool  // repeat queue
-	shuffleOrder []int // shuffled indices when shuffle is on
-	// added is how many songs AddNext put after the track playing since
-	// it began (addedFor), so the next one goes after them.
-	added    int
-	addedFor int
+	repeat       bool
+	repeatAll    bool
+	shuffleOrder []int
+	added        int
+	addedFor     int
 }
 
 func New() *Queue {
@@ -62,11 +52,6 @@ func (q *Queue) Add(t Track) {
 	}
 }
 
-// AddNext puts t right after the track playing, after the songs added
-// before it, as Spotify's "Add to queue" does: added songs come next,
-// in the order they were added. With nothing playing it goes at the
-// end. Under shuffle it is next in the shuffled order too. It returns
-// where t went.
 func (q *Queue) AddNext(t Track) int {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -99,9 +84,6 @@ func (q *Queue) AddNext(t Track) int {
 	return at
 }
 
-// Order is the queue as it plays: the track playing (-1 for none), the
-// tracks to come in the order they will play, shuffle included, and
-// those already played, oldest first. Each is an index into Tracks.
 func (q *Queue) Order() (current int, next, played []int) {
 	q.mu.RLock()
 	defer q.mu.RUnlock()
@@ -129,7 +111,7 @@ func (q *Queue) AddFront(t Track) {
 	defer q.mu.Unlock()
 	q.tracks = append([]Track{t}, q.tracks...)
 	if q.currentIndex >= 0 {
-		q.currentIndex++ // shift current
+		q.currentIndex++
 	}
 	if q.shuffle {
 		q.rebuildShuffleOrder()
@@ -146,7 +128,6 @@ func (q *Queue) Remove(index int) bool {
 	if q.currentIndex > index {
 		q.currentIndex--
 	} else if q.currentIndex == index {
-		// removed current, will need to re-evaluate
 		if q.currentIndex >= len(q.tracks) {
 			q.currentIndex = len(q.tracks) - 1
 		}
@@ -224,8 +205,6 @@ func (q *Queue) SetCurrentIndex(i int) {
 	}
 }
 
-// Next returns what should play when the current track ends. Repeat-one
-// holds the queue where it is; everything else advances.
 func (q *Queue) Next() (Track, bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -238,10 +217,6 @@ func (q *Queue) Next() (Track, bool) {
 	return q.advanceLocked()
 }
 
-// Skip advances for an explicit "next track" press. Repeat-one governs
-// what happens when a track *ends*, not whether the listener is allowed
-// to move on, so it is deliberately ignored here — otherwise the next
-// key looks broken for as long as repeat-one is enabled.
 func (q *Queue) Skip() (Track, bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -251,11 +226,8 @@ func (q *Queue) Skip() (Track, bool) {
 	return q.advanceLocked()
 }
 
-// advanceLocked moves one track forward along whichever order is in
-// effect. Callers hold q.mu.
 func (q *Queue) advanceLocked() (Track, bool) {
 	if q.shuffle && len(q.shuffleOrder) > 0 {
-		// find current position in shuffle order
 		for si, ti := range q.shuffleOrder {
 			if ti == q.currentIndex {
 				next := si + 1
@@ -270,9 +242,6 @@ func (q *Queue) advanceLocked() (Track, bool) {
 				return q.tracks[q.currentIndex], true
 			}
 		}
-		// Nothing playing yet (currentIndex not in the order): start at
-		// the first shuffled position. Falling through to linear here
-		// would skip every track placed before index 0's shuffle slot.
 		q.currentIndex = q.shuffleOrder[0]
 		return q.tracks[q.currentIndex], true
 	}
@@ -294,9 +263,6 @@ func (q *Queue) Prev() (Track, bool) {
 	if len(q.tracks) == 0 {
 		return Track{}, false
 	}
-	// Mirror of advanceLocked: walk back along the order actually being
-	// played, so in shuffle mode this returns the track just heard
-	// rather than whatever happens to sit one slot lower in the queue.
 	if q.shuffle && len(q.shuffleOrder) > 0 {
 		for si, ti := range q.shuffleOrder {
 			if ti == q.currentIndex {
@@ -386,12 +352,6 @@ func (q *Queue) UpdateTrack(id string, fn func(*Track)) {
 	}
 }
 
-// UpdateTrackByMatch applies fn to the first track whose match key
-// (computed by the caller-provided keyFn) matches the target key.
-// Used by the TUI layer to back-fill FilePath/Downloaded on tracks
-// added from search before the library scan completed, since those
-// tracks use YouTube video IDs that don't match the library's
-// file-path IDs.
 func (q *Queue) UpdateTrackByMatch(target string, keyFn func(Track) string, fn func(*Track)) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -404,11 +364,6 @@ func (q *Queue) UpdateTrackByMatch(target string, keyFn func(Track) string, fn f
 	return false
 }
 
-// ─── Queue state persistence ───────────────────────────────────────────
-
-// LoadData restores the queue state from in-memory data (loaded from SQLite).
-// currentIndex is always set to -1 — mpv isn't loaded after a restart, so
-// we must not show a phantom "now playing" track.
 func (q *Queue) LoadData(tracks []Track, shuffle, repeat, repeatAll bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -425,9 +380,6 @@ func (q *Queue) LoadData(tracks []Track, shuffle, repeat, repeatAll bool) {
 	}
 }
 
-// IsLastTrack returns true when the current track is the last one —
-// calling Next() will exhaust the queue (return false) unless repeat
-// or repeatAll is active.  Handles shuffle, repeat, and linear modes.
 func (q *Queue) IsLastTrack() bool {
 	q.mu.RLock()
 	defer q.mu.RUnlock()
@@ -435,7 +387,7 @@ func (q *Queue) IsLastTrack() bool {
 		return false
 	}
 	if q.repeat || q.repeatAll {
-		return false // queue never empties
+		return false
 	}
 	if q.shuffle && len(q.shuffleOrder) > 0 {
 		for si, ti := range q.shuffleOrder {
@@ -443,16 +395,11 @@ func (q *Queue) IsLastTrack() bool {
 				return si >= len(q.shuffleOrder)-1
 			}
 		}
-		return false // current not in shuffle order (shouldn't happen)
+		return false
 	}
 	return q.currentIndex >= len(q.tracks)-1
 }
 
-// PeekNext returns the track that would play after the current one
-// without advancing the queue.  Returns ok=false when:
-//   - repeat-one is active (the same track repeats — no "next")
-//   - the current track is the last and repeatAll is off
-//   - the queue is empty or nothing is playing
 func (q *Queue) PeekNext() (Track, bool) {
 	q.mu.RLock()
 	defer q.mu.RUnlock()
@@ -460,7 +407,6 @@ func (q *Queue) PeekNext() (Track, bool) {
 		return Track{}, false
 	}
 	if q.repeat {
-		// repeat-one: the current track will play again, no "next"
 		return Track{}, false
 	}
 

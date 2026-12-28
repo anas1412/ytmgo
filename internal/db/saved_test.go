@@ -2,8 +2,6 @@ package db
 
 import "testing"
 
-// Kinds stay apart; newest first; saving again updates, not doubles;
-// unsaving forgets.
 func TestSaved(t *testing.T) {
 	d := openTestDB(t)
 	for _, s := range []Saved{

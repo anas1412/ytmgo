@@ -37,8 +37,6 @@ func lfmApp() (*App, *lfmCalls) {
 	return a, c
 }
 
-// Connecting as the TUI does: a link to approve, then waiting without
-// error until it is approved, then the session saved.
 func TestConnectLastFM(t *testing.T) {
 	a, c := lfmApp()
 	s, err := a.ConnectLastFM()
@@ -57,7 +55,6 @@ func TestConnectLastFM(t *testing.T) {
 	}
 }
 
-// A refusal that is not "not yet" ends the wait with an error.
 func TestCheckLastFMFailure(t *testing.T) {
 	a, _ := lfmApp()
 	a.lfm.session = func(string) (lastfm.Session, error) { return lastfm.Session{}, errors.New("lastfm: token expired") }
@@ -67,7 +64,6 @@ func TestCheckLastFMFailure(t *testing.T) {
 	}
 }
 
-// Scrobbling only while connected, with the play-count album dropped.
 func TestScrobble(t *testing.T) {
 	a, c := lfmApp()
 	song := queue.Track{Title: "Homage", Artist: "Mild High Club", Album: "4.2M plays", DurationSec: 178}

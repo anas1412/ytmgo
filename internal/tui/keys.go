@@ -2,7 +2,6 @@ package tui
 
 import "github.com/charmbracelet/bubbles/key"
 
-// KeyMap defines every key binding in the TUI.
 type KeyMap struct {
 	Quit          key.Binding
 	Help          key.Binding
@@ -21,8 +20,8 @@ type KeyMap struct {
 	VolumeDown    key.Binding
 	Delete        key.Binding
 	Favorite      key.Binding
-	Save          key.Binding // b: follow an artist, like an album
-	FavTabs       key.Binding // 2 again: the Favs page's tabs
+	Save          key.Binding
+	FavTabs       key.Binding
 	Autoplay      key.Binding
 	CopyLink      key.Binding
 	Shuffle       key.Binding
@@ -42,19 +41,18 @@ type KeyMap struct {
 	Open          key.Binding
 	Update        key.Binding
 	ClearHistory  key.Binding
-	PageStream    key.Binding // 1
-	PageDownloads key.Binding // 5
-	PageFavorites key.Binding // 2
-	PageLibrary   key.Binding // 3
-	PageHistory   key.Binding // 4
-	PageSettings  key.Binding // 7
-	PagePlaylists key.Binding // 6
+	PageStream    key.Binding
+	PageDownloads key.Binding
+	PageFavorites key.Binding
+	PageLibrary   key.Binding
+	PageHistory   key.Binding
+	PageSettings  key.Binding
+	PagePlaylists key.Binding
 	AddToPlaylist key.Binding
 	SavePlaylist  key.Binding
 	Escape        key.Binding
 }
 
-// Keys is the canonical keymap singleton.
 var Keys = KeyMap{
 	Quit: key.NewBinding(
 		key.WithKeys("q", "ctrl+c"),
@@ -251,20 +249,7 @@ var Keys = KeyMap{
 	),
 }
 
-// ShortHelp returns key bindings for the compact help line: the panel
-// toggles plus the general-purpose utilities. Playback and navigation
-// hints stay inline next to their contextual UI element (player bar
-// controls, panel titles, header), but the two pane toggles have no
-// permanent home of their own — the pane each one reopens is exactly
-// the thing that is not on screen — so they live here. Downloads left
-// this list when it became a page: its way in is the [5] tab, which is
-// always visible in the header.
 func (k KeyMap) ShortHelp() []key.Binding {
-	// i and A earn their place here — they are how you get anywhere
-	// from a track — but their descriptions are written for the
-	// shortcuts panel, which has room to explain. Down here there is
-	// only room for the noun, so restate it without restating the key:
-	// the letter still comes from the binding itself.
 	short := func(b key.Binding, desc string) key.Binding {
 		return key.NewBinding(key.WithKeys(b.Keys()...), key.WithHelp(b.Help().Key, desc))
 	}
@@ -280,7 +265,6 @@ func (k KeyMap) ShortHelp() []key.Binding {
 	}
 }
 
-// FullHelp returns all key bindings for the expanded help view.
 func (k KeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{
@@ -346,9 +330,6 @@ func (k KeyMap) FullHelp() [][]key.Binding {
 	}
 }
 
-// Globals returns bindings that work regardless of focus mode. These
-// are checked first by Update, so focus modes (search input, settings
-// text field, etc.) cannot accidentally swallow them.
 func (k KeyMap) Globals() []key.Binding {
 	return []key.Binding{
 		k.PageStream,

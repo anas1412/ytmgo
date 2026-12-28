@@ -23,8 +23,6 @@ import (
 	"ytmgo/internal/ytmusic"
 )
 
-// fakeDL is a downloader that runs nothing: it records what it was
-// asked to download, and the test sends progress itself.
 type fakeDL struct {
 	mu       sync.Mutex
 	enqueued []downloader.Job
@@ -91,8 +89,6 @@ func TestDownloadSaysWhatItDid(t *testing.T) {
 	}
 }
 
-// The first download waits for ffmpeg; one that cannot be had stops the
-// download, rather than queueing one bound to fail.
 func TestDownloadWaitsForFFmpeg(t *testing.T) {
 	a, f, events := dlApp(t)
 	a.fetchTool = func(name string, progress func(done, total int64)) error {
@@ -108,8 +104,6 @@ func TestDownloadWaitsForFFmpeg(t *testing.T) {
 	}
 }
 
-// An album goes into its own folder, numbered in album order: not the
-// root of the download folder, where the TUI puts it.
 func TestDownloadAlbumNumbersIntoItsFolder(t *testing.T) {
 	a, f, _ := dlApp(t)
 	a.album = func(string) (ytmusic.Album, error) {
@@ -128,13 +122,11 @@ func TestDownloadAlbumNumbersIntoItsFolder(t *testing.T) {
 	}
 }
 
-// A finished download marks the queued track, so it plays from the file
-// from then on, and the page hears about both.
 func TestFinishedDownloadMarksTheQueue(t *testing.T) {
 	a, f, events := dlApp(t)
 	a.Add(queue.Track{ID: "n", Title: "T"})
 	a.Download(queue.Track{ID: "n", Title: "T"})
-	<-events // the job, queued
+	<-events
 	f.progress <- downloader.ProgressEvent{TrackID: "n", Status: downloader.StatusDone, FilePath: "/music/T.m4a"}
 	for _, want := range []string{"queue", "downloads"} {
 		select {
@@ -151,8 +143,6 @@ func TestFinishedDownloadMarksTheQueue(t *testing.T) {
 	}
 }
 
-// A downloaded file plays from disk through Media; anything else is a
-// stream. Media serves only what PlaySource handed out.
 func TestPlaySourcePrefersTheFile(t *testing.T) {
 	a, _, _ := dlApp(t)
 	file := filepath.Join(t.TempDir(), "song.m4a")
@@ -182,7 +172,6 @@ func TestPlaySourcePrefersTheFile(t *testing.T) {
 	}
 }
 
-// A file deleted since it was downloaded falls back to the stream.
 func TestPlaySourceStreamsAGoneFile(t *testing.T) {
 	a, _, _ := dlApp(t)
 	a.streamURL = func(string) (string, error) { return "https://stream", nil }
@@ -192,7 +181,6 @@ func TestPlaySourceStreamsAGoneFile(t *testing.T) {
 	}
 }
 
-// finish ends the fake's job for id as the downloader would.
 func (f *fakeDL) finish(t *testing.T, id string, path string, err error) {
 	t.Helper()
 	deadline := time.Now().Add(time.Second)
@@ -236,9 +224,8 @@ func TestPlaybackModes(t *testing.T) {
 	if src, _ := a.PlaySource(song); src != "https://stream" {
 		t.Errorf("download while playing plays from %q", src)
 	}
-	f.finish(t, "s", "", nil) // it was downloaded too
+	f.finish(t, "s", "", nil)
 
-	// Download first waits for the file, and plays it.
 	a, f = modeApp(t, settings.PlaybackOffline)
 	path := filepath.Join(t.TempDir(), "A - T.m4a")
 	os.WriteFile(path, []byte("audio"), 0644)
@@ -252,7 +239,6 @@ func TestPlaybackModes(t *testing.T) {
 		t.Errorf("download first plays from %q", src)
 	}
 
-	// A download that fails says why, rather than streaming anyway.
 	a, f = modeApp(t, settings.PlaybackOffline)
 	errs := make(chan error)
 	go func() {
@@ -265,9 +251,6 @@ func TestPlaybackModes(t *testing.T) {
 	}
 }
 
-// Local files are served over loopback HTTP, behind a secret part of
-// the address: the song with ranges, and the cover inside a library
-// file. Nothing outside the library is served.
 func TestServeMedia(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg makes the test file")
@@ -313,7 +296,6 @@ func TestServeMedia(t *testing.T) {
 	if code != 200 || !strings.HasPrefix(ctype, "image/") {
 		t.Errorf("cover: %d %s", code, ctype)
 	}
-	// A big cover comes down to 544px.
 	if c, _, err := image.DecodeConfig(bytes.NewReader(img)); err != nil || c.Width != 544 {
 		t.Errorf("cover is %dpx wide, %v", c.Width, err)
 	}

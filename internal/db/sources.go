@@ -2,21 +2,16 @@ package db
 
 import "fmt"
 
-// Source is an album or a playlist something was played from, for the
-// GUI's quick tiles: what you listened to lately, newest first.
 type Source struct {
-	Kind     string `json:"kind"` // "album" or "playlist"
-	ID       string `json:"id"`   // MPREb_… or VL…
+	Kind     string `json:"kind"`
+	ID       string `json:"id"`
 	Title    string `json:"title"`
 	Subtitle string `json:"subtitle"`
 	CoverURL string `json:"coverURL"`
 }
 
-// sourcesKept is how many sources are remembered; the oldest go first.
 const sourcesKept = 50
 
-// RecordSource notes that s was played from now. Playing it again moves
-// it to the front, with what it shows brought up to date.
 func (d *DB) RecordSource(s Source) error {
 	if s.Kind == "" || s.ID == "" {
 		return fmt.Errorf("record source: no kind or id")
@@ -37,7 +32,6 @@ func (d *DB) RecordSource(s Source) error {
 	return nil
 }
 
-// LoadSources lists the newest limit sources, newest first.
 func (d *DB) LoadSources(limit int) ([]Source, error) {
 	rows, err := d.Query(`SELECT kind, id, title, subtitle, cover_url FROM recent_sources
 		ORDER BY played_at DESC LIMIT ?`, limit)

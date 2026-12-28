@@ -10,9 +10,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// TestTruncateCJK guards the width-aware truncation: never wider than
-// asked, never a broken rune (the old byte-slicing corrupted Japanese
-// titles).
 func TestTruncateCJK(t *testing.T) {
 	s := "ラブ・ストーリーは突然に - Love Story"
 	for w := 1; w <= 30; w++ {
@@ -76,8 +73,6 @@ func TestRelativeTime(t *testing.T) {
 	}
 }
 
-// TestClearSearchRestoresRecommendations covers the clear-search flow:
-// a cached batch restores instantly; with no cache a fetch is issued.
 func TestClearSearchRestoresRecommendations(t *testing.T) {
 	isolateUserDirs(t)
 	m := InitialModel()
@@ -99,8 +94,6 @@ func TestClearSearchRestoresRecommendations(t *testing.T) {
 	}
 }
 
-// TestStaleSearchResultsDropped: a search reply that lands after the
-// user cleared the search must not overwrite the recommendations.
 func TestStaleSearchResultsDropped(t *testing.T) {
 	isolateUserDirs(t)
 	m := InitialModel()
@@ -114,9 +107,6 @@ func TestStaleSearchResultsDropped(t *testing.T) {
 	}
 }
 
-// TestEnsurePlayerCarriesSavedVolume: the saved level must reach the
-// player when it is created, or mpv spawns at its own default and the
-// bar's percentage is a lie until the user presses +/-.
 func TestEnsurePlayerCarriesSavedVolume(t *testing.T) {
 	m := Model{volume: 37}
 	m.ensurePlayer()
@@ -125,9 +115,6 @@ func TestEnsurePlayerCarriesSavedVolume(t *testing.T) {
 	}
 }
 
-// TestSettingDefsInvariants makes sure every settings row declares the
-// handlers its kind requires, so a future row can't reintroduce the
-// silent index-mismatch class of bug.
 func TestSettingDefsInvariants(t *testing.T) {
 	seen := map[string]bool{}
 	for i, def := range settingDefs {

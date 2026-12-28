@@ -28,7 +28,6 @@ export default defineConfig({
       { text: 'Keybindings', link: '/guide/keybindings' },
       { text: 'CLI', link: '/guide/cli' },
       {
-        // The version is appended client-side; see the theme.
         text: 'Releases',
         link: 'https://github.com/anas1412/ytmgo/releases',
       },

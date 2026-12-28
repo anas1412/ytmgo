@@ -9,7 +9,6 @@ import (
 	"ytmgo/internal/search"
 )
 
-// searchResultToTrack converts a search result to a queue track.
 func searchResultToTrack(r search.Result) queue.Track {
 	d := r.Duration
 	m := d / 60
@@ -28,12 +27,6 @@ func searchResultToTrack(r search.Result) queue.Track {
 	}
 }
 
-// resolveTrack converts a search result to a queue Track, consulting
-// the local library so that an already-downloaded file is preferred
-// over re-streaming from YouTube. The returned track has Downloaded
-// and FilePath set when a library match exists, and the play sites
-// (playSelectedQueueItem, SongEnded auto-advance, startTrackPlayback)
-// all check those fields first.
 func (m *Model) resolveTrack(r search.Result) queue.Track {
 	t := searchResultToTrack(r)
 	if lib, ok := library.Match(m.library, t); ok {
@@ -43,19 +36,10 @@ func (m *Model) resolveTrack(r search.Result) queue.Track {
 	return t
 }
 
-// backfillQueueFromLibrary walks the current queue and back-fills
-// FilePath/Downloaded for any track that was added from search before
-// the library scan completed (i.e. when resolveTrack saw an empty
-// library). Call this from the LibraryScanMsg handler so the
-// play-locally-first behavior is consistent regardless of timing.
 func (m *Model) backfillQueueFromLibrary() {
 	if m.queue == nil || len(m.library) == 0 {
 		return
 	}
-	// Tracks() returns a copy so we can iterate safely while the
-	// queue continues to be used. For each unresolved track whose
-	// signature matches a library entry, patch the in-queue track
-	// in place via the queue's matching-by-key update helper.
 	for _, t := range m.queue.Tracks() {
 		if t.Downloaded && t.FilePath != "" {
 			continue
@@ -73,8 +57,6 @@ func (m *Model) backfillQueueFromLibrary() {
 	}
 }
 
-// filteredLibrary returns library tracks that match the search input (case-insensitive).
-// When the input is empty or not on the library page, returns all tracks.
 func (m Model) filteredLibrary() []queue.Track {
 	if m.activePage != PageLibrary {
 		return m.library

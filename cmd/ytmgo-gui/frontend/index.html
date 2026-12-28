@@ -3,15 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- Google's image servers reset the connection when the referer is
-         the app's own origin (localhost, wails://), so covers would fail
-         to load. Send none, for every image and stream the page fetches. -->
     <meta name="referrer" content="no-referrer" />
     <title>ytmgo</title>
     <style>
-      /* ytmgo's own dark palette (internal/tui/theme.go, adaptive()).
-         Each accent has one meaning: violet is focus and the cursor,
-         mint is playing and active, pink is an error. */
       :root {
         --bg: #0d0d12;
         --surface: #16161f;
@@ -32,8 +26,6 @@
         --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
         --fast: 140ms;
         --slow: 320ms;
-        /* Hover on a row and what shows on it: the same even fade in and
-           out, not a snap. */
         --hover-fade: 180ms ease-in-out;
         font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
       }
@@ -81,20 +73,10 @@
         flex: none;
       }
 
-      /* ── Shell: sidebar | main view | right panel, player below ──────
-         The columns between panels are the splitters. Their widths live
-         in --side-w and --right-w, set by dragging. */
-      /* The window has no system frame (main.go: Frameless): this strip
-         is its title bar, with the app's name on the left. Its empty part
-         moves the window, and Windows' three buttons sit flush in the
-         corner, as in any Windows app. */
       body {
         display: flex;
         flex-direction: column;
       }
-      /* Logo, search centred on the window, then the window buttons:
-         the outer columns share what is left, so the search stays in
-         the middle whatever is beside it. */
       .titlebar {
         flex: none;
         display: grid;
@@ -115,11 +97,8 @@
       .tb-logo {
         height: 22px;
         width: auto;
-        /* Centred over the sidebar's icons: the app's 8px edge, the
-           sidebar's and the item's 10px padding, half a 20px icon. */
         margin-left: 27px;
         transition: margin-left var(--slow) var(--ease);
-        /* Part of the bar: dragging the logo drags the window. */
         pointer-events: none;
       }
       .titlebar button {
@@ -135,8 +114,6 @@
         background: var(--hover);
         color: var(--text);
       }
-      /* A new version is out (Updates, below): mint, as things that
-         are ready are; it fills as the installer downloads. */
       .titlebar .update {
         display: flex;
         align-items: center;
@@ -178,7 +155,6 @@
         border-radius: 50%;
         animation: spin 0.7s linear infinite;
       }
-      /* One icon at a time: download, spinner while busy, retry once failed. */
       .update:not(.busy) .up-spin,
       .update.busy .i-get,
       .update:not(.failed) .i-retry,
@@ -199,7 +175,6 @@
         height: 12px;
         stroke-width: 1.4;
       }
-      /* Folded, the sidebar centres its icons in its 76px. */
       .titlebar.side-collapsed .tb-logo {
         margin-left: 35px;
       }
@@ -211,8 +186,6 @@
         display: block;
       }
 
-      /* Scrollbars: a thin rounded thumb on no track, brighter under the
-         pointer, instead of the system's grey bar. */
       ::-webkit-scrollbar {
         width: 10px;
         height: 10px;
@@ -251,7 +224,6 @@
       .app.right-closed {
         grid-template-columns: var(--side-w) 8px minmax(0, 1fr) 0 0;
       }
-      /* While dragging, the columns follow the pointer exactly. */
       .app.dragging {
         transition: none;
         cursor: col-resize;
@@ -345,8 +317,6 @@
         border-radius: var(--radius-m);
         overflow: hidden;
       }
-      /* Each panel lays itself out by its own width, not the window's,
-         since the splitters decide how wide it is. */
       .view {
         container: view / inline-size;
       }
@@ -354,7 +324,6 @@
         container: side / inline-size;
       }
 
-      /* ── Right panel: Queue and Lyrics ────────────────────────────── */
       .panel-head {
         display: flex;
         align-items: center;
@@ -404,7 +373,6 @@
         font-size: 17px;
       }
 
-      /* ── Lyrics ───────────────────────────────────────────────────── */
       .lyrics {
         padding: 28px 20px 45%;
       }
@@ -429,7 +397,6 @@
       .lyrics p.current {
         color: var(--text);
       }
-      /* Unsynced lyrics have no current line: all of it reads at once. */
       .lyrics.plain p {
         color: var(--text);
         font-size: 16px;
@@ -458,7 +425,6 @@
         position: relative;
       }
 
-      /* ── About: the song playing and its artist ───────────────────── */
       .about {
         padding: 20px 20px 28px;
       }
@@ -575,7 +541,6 @@
         outline-offset: 2px;
       }
 
-      /* ── Search field ─────────────────────────────────────────────── */
       .field {
         position: relative;
         display: flex;
@@ -645,8 +610,6 @@
         font: 12px "Cascadia Mono", ui-monospace, monospace;
         text-align: center;
       }
-      /* The field's working line: shows a search is in flight without
-         taking the results away. */
       .field::after {
         content: "";
         position: absolute;
@@ -674,7 +637,6 @@
         }
       }
 
-      /* ── Results ──────────────────────────────────────────────────── */
       .results {
         flex: 1;
         min-height: 0;
@@ -692,7 +654,6 @@
       .head-row,
       .track {
         display: grid;
-        /* art, title and artist, album, length, then ♥, download and + */
         grid-template-columns: 44px minmax(0, 1.6fr) minmax(0, 1fr) 56px 96px;
         align-items: center;
         gap: 14px;
@@ -712,8 +673,6 @@
       .list {
         position: relative;
       }
-      /* The cursor: one bar that glides to the selected row, as the TUI's
-         highlight moves, rather than rows lighting up on their own. */
       .cursor {
         position: absolute;
         left: 0;
@@ -749,9 +708,6 @@
         border-radius: 4px;
         overflow: hidden;
         background: var(--raised);
-        /* Keeps what fades inside it (the play overlay) clipped to the
-           rounded corners while it fades: WebView2 can draw a fading
-           layer unclipped, a square flash over the cover. */
         isolation: isolate;
       }
       .art {
@@ -776,8 +732,6 @@
         color: #fff;
         opacity: 0;
         transition: opacity var(--hover-fade);
-        /* A layer of its own: the fade then blends it over the cover
-           rather than repainting the cover under it for every frame. */
         will-change: opacity;
       }
       .track:hover .play,
@@ -821,7 +775,6 @@
         color: #ede9fe;
       }
 
-      /* One entrance per search: the rows arrive together, a beat apart. */
       .track.enter {
         animation: arrive var(--slow) var(--ease) both;
       }
@@ -832,7 +785,6 @@
         }
       }
 
-      /* Placeholder rows while the first results are on their way. */
       .skeleton .bar {
         height: 10px;
         border-radius: 5px;
@@ -962,13 +914,9 @@
         transform: scale(0.98);
       }
 
-      /* ── Now playing ──────────────────────────────────────────────── */
       .player {
         grid-column: 1 / -1;
         display: grid;
-        /* The buttons never shrink under their own width, or the side
-           ones would spill over the controls; the song's title gives way
-           instead, and truncates. */
         grid-template-columns: minmax(0, 1fr) minmax(max-content, 1.4fr) minmax(max-content, 1fr);
         align-items: center;
         gap: 16px;
@@ -1008,9 +956,6 @@
       .np-text.change .np-sub {
         animation: arrive var(--slow) var(--ease) both;
       }
-      /* The line under the title says who the artist is, or, for a
-         moment, what just happened. Problems in pink, the rest in grey;
-         no box around either. */
       .np-line {
         position: relative;
         height: 18px;
@@ -1099,10 +1044,6 @@
       .main.playing .i-pause {
         display: block;
       }
-      /* The spinner is always there and always turning, only invisible:
-         loading fades it in. Showing it only while loading made the
-         browser start its animation at that moment, and on a busy frame
-         it sat still before it began to turn. */
       .main .spinner {
         position: absolute;
         inset: 10px;
@@ -1123,7 +1064,6 @@
         }
       }
 
-      /* Seek bar: violet as it fills, with a knob that shows on hover. */
       .seek {
         position: relative;
         flex: 1;
@@ -1186,7 +1126,6 @@
         opacity: 1;
       }
 
-      /* Volume: the same look as the seek bar, on a native range input. */
       .volume {
         --v: 70%;
         width: 96px;
@@ -1222,8 +1161,6 @@
         display: none;
       }
 
-      /* Shuffle and repeat: mint when on, as the TUI's mode labels are.
-         Repeat-one carries a small 1. */
       .buttons .mode {
         position: relative;
         color: var(--dim);
@@ -1250,8 +1187,6 @@
         display: block;
       }
 
-      /* Add to queue, on each result: it shows on hover or selection, and
-         turns into a tick for a moment once the song is in. */
       .track .add {
         display: grid;
         place-items: center;
@@ -1289,8 +1224,6 @@
         justify-content: flex-end;
         gap: 4px;
       }
-      /* ♥: a favourite stays filled and mint on every row it shows on;
-         otherwise its outline appears with the row's other actions. */
       .heart {
         display: grid;
         place-items: center;
@@ -1347,8 +1280,6 @@
         color: var(--mint);
         margin-right: 6px;
       }
-      /* A favourite taken off the Favourites page leaves, rather than
-         vanishing. */
       .track.leaving {
         opacity: 0;
         transform: translateX(-8px);
@@ -1359,7 +1290,6 @@
         margin-top: auto;
       }
 
-      /* ── Settings page ────────────────────────────────────────────── */
       .settings {
         max-width: 720px;
         padding: 0 8px 24px;
@@ -1479,7 +1409,6 @@
         opacity: 0.6;
         cursor: default;
       }
-      /* A switch: mint when on, as every "on" in the app is. */
       .switch {
         position: relative;
         width: 40px;
@@ -1518,7 +1447,6 @@
         font-variant-numeric: tabular-nums;
       }
 
-      /* ── Library page ─────────────────────────────────────────────── */
       .lib-filter {
         flex: 0 1 220px;
         min-width: 0;
@@ -1542,7 +1470,6 @@
       .list-head .lib-filter + .icon-btn {
         margin-left: 0;
       }
-      /* A playlist's rows have a fourth button, remove: ♥, download, +, ✕. */
       .mypl .head-row,
       .mypl .track {
         grid-template-columns: 44px minmax(0, 1.6fr) minmax(0, 1fr) 56px 128px;
@@ -1592,7 +1519,6 @@
       .folders .folder button:hover {
         color: var(--pink);
       }
-      /* The one question the app asks: before a file is deleted. */
       dialog.ask {
         width: min(400px, calc(100vw - 32px));
         padding: 22px;
@@ -1616,7 +1542,6 @@
       .name-input:focus {
         border-color: var(--violet-text);
       }
-      /* The song menu, on right-click. */
       .menu {
         position: fixed;
         z-index: 30;
@@ -1627,7 +1552,6 @@
         border-radius: var(--radius-m);
         background: var(--raised);
         box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
-        /* Many playlists make it long: it scrolls rather than run off. */
         max-height: calc(100vh - 16px);
         overflow-y: auto;
       }
@@ -1699,7 +1623,6 @@
       }
       dialog.keys dl {
         display: grid;
-        /* One key column for every section, so the descriptions line up. */
         grid-template-columns: 130px 1fr;
         gap: 5px 16px;
         margin: 0;
@@ -1725,17 +1648,12 @@
         background: #ff3d97;
       }
 
-      /* ── Home ─────────────────────────────────────────────────────── */
       .home {
         padding: 4px 8px 40px;
       }
-      /* Home keeps one rhythm: 24px between its blocks, 40px between
-         shelves, 16px from a shelf's title to its covers, 24px between
-         covers, and every left edge on the same line. */
       .home > :first-child {
         margin-top: 0;
       }
-      /* Quick tiles: Favourites and what was played lately, as Spotify's. */
       .tiles {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
@@ -1765,7 +1683,6 @@
         height: 56px;
         border-radius: 0;
       }
-      /* Play, at the tile's end, under the pointer, as on Spotify. */
       .tile .t-play {
         flex: none;
         display: grid;
@@ -1817,7 +1734,6 @@
         display: flex;
         align-items: flex-end;
         gap: 8px;
-        /* With a card's own 10px, 16px to the covers. */
         margin-bottom: 6px;
       }
       .shelf-head .names {
@@ -1842,8 +1758,6 @@
         opacity: 0.35;
         cursor: default;
       }
-      /* A card's padding sits outside the line, so its cover lines up
-         with the title above; the row's edges move out by as much. */
       .row {
         display: grid;
         grid-auto-flow: column;
@@ -1851,7 +1765,6 @@
         align-items: start;
         gap: 4px;
         margin-inline: -10px;
-        /* …and covers stop at the right edge, under the arrows. */
         clip-path: inset(0 10px 0 0);
         overflow-x: auto;
         scroll-behavior: smooth;
@@ -1895,7 +1808,6 @@
         color: var(--mid);
         font-size: 13px;
       }
-      /* Play, on the cover, appears under the pointer, as on Spotify. */
       .card .c-play {
         position: absolute;
         right: 8px;
@@ -1937,7 +1849,6 @@
       .card.skeleton .art-wrap {
         animation: none;
       }
-      /* The sidebar's place for playlists, for when they come. */
       .nav-playlists {
         margin: 18px 4px 0;
         padding-top: 14px;
@@ -1977,7 +1888,6 @@
       .pl-item[aria-current="page"] {
         background: var(--hover);
       }
-      /* A song held over it: dropping adds it there. */
       .pl-item.drop-on {
         background: var(--hover);
         box-shadow: inset 0 0 0 2px var(--violet);
@@ -1989,7 +1899,6 @@
       .pl-item.no-art {
         grid-template-columns: minmax(0, 1fr);
       }
-      /* Four covers in one square: a playlist of your own (plArt). */
       .art-wrap.mosaic {
         display: grid;
         grid-template: 1fr 1fr / 1fr 1fr;
@@ -2024,7 +1933,6 @@
         display: none;
       }
 
-      /* ── Downloads page ───────────────────────────────────────────── */
       .downloads .top {
         display: flex;
         align-items: center;
@@ -2126,7 +2034,6 @@
         user-select: text;
       }
 
-      /* ── Album and artist pages ────────────────────────────────────── */
       .page-head {
         display: flex;
         align-items: flex-end;
@@ -2191,8 +2098,6 @@
         background: var(--text);
         color: var(--bg);
       }
-      /* Favourites' artists and albums: Home's cards, wrapping, their
-         covers on the line of the title above. */
       .saved-grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
@@ -2242,7 +2147,6 @@
         color: var(--mid);
         font-size: 13px;
       }
-      /* Track numbers on an album page, where the cover would repeat. */
       .track .num {
         color: var(--dim);
         text-align: center;
@@ -2251,7 +2155,6 @@
       .track.selected .num {
         color: #ede9fe;
       }
-      /* An artist or album name that opens its page. */
       .link {
         cursor: pointer;
       }
@@ -2263,13 +2166,11 @@
         color: #fff;
       }
 
-      /* ✓: the song is on disk, as in the TUI. */
       .dl {
         color: var(--mint);
         margin-right: 5px;
       }
 
-      /* ── Queue panel ──────────────────────────────────────────────── */
       .q-summary {
         display: flex;
         align-items: center;
@@ -2309,7 +2210,6 @@
       .q-section:first-child {
         margin-top: 4px;
       }
-      /* What has played steps back, as on Spotify. */
       .q-row.played {
         opacity: 0.55;
       }
@@ -2394,7 +2294,6 @@
           display: none;
         }
       }
-      /* A row that just landed from a drag or an add. */
       .q-row.landed {
         animation: landed 900ms var(--ease);
       }
@@ -2404,7 +2303,6 @@
         }
       }
 
-      /* ── Drag and drop ────────────────────────────────────────────── */
       body.drag-song,
       body.drag-song * {
         cursor: grabbing !important;
@@ -2479,7 +2377,6 @@
         font-size: 12px;
       }
 
-      /* The row that is playing, in mint, as in the TUI's queue. */
       .track.playing .title {
         color: var(--mint);
       }
@@ -2507,7 +2404,6 @@
       .extras .icon-btn[aria-pressed="true"] {
         color: var(--mint);
       }
-      /* The heading of the home list, with its refresh button. */
       .list-head {
         display: flex;
         align-items: center;
@@ -2528,7 +2424,6 @@
         animation: spin 0.7s linear infinite;
       }
 
-      /* A sidebar dragged narrow folds to icons, as Spotify's does. */
       .app.side-collapsed .nav-item span {
         display: none;
       }
@@ -2538,13 +2433,11 @@
         padding-right: 0;
       }
 
-      /* A narrow main view drops the album column first. */
       @container view (max-width: 560px) {
         .head-row,
         .track {
           grid-template-columns: 44px minmax(0, 1fr) 56px 96px;
         }
-        /* A song row's album column; not an album card's. */
         .track .album,
         .head-row .col-album {
           display: none;
@@ -2556,8 +2449,6 @@
         }
       }
 
-      /* The player keeps its controls whole; on a narrow window the
-         extras give way first. */
       @media (max-width: 760px) {
         .extras .volume,
         .extras .vol {
@@ -2598,7 +2489,6 @@
     </header>
     <div class="app" id="app">
       <nav aria-label="Main">
-        <!-- Home is the TUI's Stream page (1); 2 to 6 go to the TUI's other tabs. -->
         <button class="nav-item" data-page="home" aria-current="page" title="Home (1)">
           <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" /></svg>
           <span>Home</span>
@@ -2612,7 +2502,6 @@
           <span>Favourites</span>
         </button>
         <div class="nav-gap"></div>
-        <!-- Not built yet: shown so the layout reads as it will, but inert. -->
         <button class="nav-item" data-page="library" title="Library (3)">
           <svg viewBox="0 0 24 24"><path d="m16 6 4 14" /><path d="M12 6v14" /><path d="M8 8v12" /><path d="M4 4v16" /></svg>
           <span>Library</span>
@@ -2626,7 +2515,6 @@
           <span>Downloads</span>
           <b class="count" id="dl-count" hidden></b>
         </button>
-        <!-- Playlists of your own; a song dropped on one goes into it. -->
         <div class="nav-playlists">
           <div class="np-head">
             <span>Playlists</span>
@@ -2885,11 +2773,8 @@
       let results = [];
       let selected = -1;
       let lastQuery = "";
-      // Each search gets a number, so a slow answer to an old query
-      // cannot overwrite the results of a newer one.
       let seq = 0;
       let debounce;
-      // A search that failed, run again when the connection comes back.
       let failedQuery = "";
 
       let appVersion = "";
@@ -2914,33 +2799,23 @@
       const HEART =
         '<path d="M2 9.5a5.5 5.5 0 0 1 9.6-3.7.6.6 0 0 0 .8 0A5.5 5.5 0 0 1 22 9.5c0 2.3-1.5 4-3 5.5l-5.5 5.3a2 2 0 0 1-3 0L5 15c-1.5-1.5-3-3.2-3-5.5" />';
 
-      // Covers come sized for the TUI's full-resolution art (544px).
-      // Google's image server sizes on request, so a 44px thumbnail asks
-      // for 120px (twice that, for sharp HiDPI) — 13KB instead of 170KB.
       const sized = (url, px) => url.replace(/=w\d+-h\d+/, `=w${px}-h${px}`);
       const duration = (secs) =>
         secs ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "";
-      // A queue's total, as the TUI's header has it: H:MM:SS past an hour.
       function total(secs) {
         const h = Math.floor(secs / 3600);
         const m = Math.floor((secs % 3600) / 60);
         const s = String(secs % 60).padStart(2, "0");
         return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
       }
-      // Old rows stored a play count where the album goes; the TUI hides
-      // those, and so does this (tui/actions.go albumLabel).
       const albumOf = (t) => (t.album && !/ (plays|views)$/.test(t.album) ? t.album : "");
 
-      // A song's cover: its link, or for a file without one (the library
-      // reads files, not YouTube), the cover inside the file, which Go
-      // serves to the page (gui.ServeMedia).
       let mediaBase = "";
       MediaBase().then((b) => (mediaBase = b));
       const artOf = (t) => t?.cover_url || (t?.file_path && mediaBase ? `${mediaBase}/art?p=${encodeURIComponent(t.file_path)}` : "");
 
-      const seenArt = new Set(); // covers loaded once already, by URL
+      const seenArt = new Set();
 
-      // A cover image that retries once and falls back to a music note.
       function cover(url, px) {
         const wrap = el("div", "art-wrap");
         if (!url) {
@@ -2950,10 +2825,6 @@
         const img = el("img", "art");
         img.alt = "";
         const src = sized(url, px);
-        // A cover shown before is in the browser's cache: it goes up at
-        // once, not fading in again each time a list is drawn anew. Only
-        // the fade is skipped; what is fetched is still the browser's
-        // call, so a cover that changes still shows the new one.
         if (seenArt.has(src)) img.classList.add("loaded", "seen");
         else img.loading = "lazy";
         img.addEventListener("load", () => {
@@ -2967,7 +2838,6 @@
             return;
           }
           img.dataset.retried = "1";
-          // Clearing src first, as the same src again may not refetch.
           const src = img.src;
           img.removeAttribute("src");
           setTimeout(() => (img.src = src), 900);
@@ -2977,10 +2847,6 @@
         return wrap;
       }
 
-      // A playlist of your own has no picture of its own, so it shows its
-      // songs' (Go picks them, db.Covers): four as a grid, fewer as the
-      // first alone, none as no picture at all (null). They come from the
-      // songs whenever it loads, so they follow its first songs.
       function plArt(covers, px) {
         if (!covers?.length) return null;
         if (covers.length < 4) return cover(covers[0], px);
@@ -2989,14 +2855,8 @@
         return grid;
       }
 
-      // Playback says what happened in the player itself, on the line
-      // under the title. A message that needs the user to act (offline,
-      // stopped) stays until a song starts; one that only reports (a
-      // skip) gives the line back to the artist after a few seconds.
       let sayTimer;
       let sayingSticky = false;
-      // full is the whole sentence, on hover and for screen readers; the
-      // line itself has room for a few words.
       function say(text, { error = false, sticky = false, full = text } = {}) {
         const st = $("np-status");
         st.textContent = text;
@@ -3014,8 +2874,6 @@
         $("np-text").classList.remove("has-status");
       }
 
-      // Go sends failures as a Problem (internal/gui/problem.go): a kind
-      // the page has words for, and the original text for "Show details".
       function problemOf(err) {
         try {
           const p = JSON.parse(String(err));
@@ -3047,13 +2905,10 @@
         target.replaceChildren(box);
       }
 
-      // ── Recommendations ──────────────────────────────────────────────
-      // Songs related to what was played lately, as the TUI's Stream page
-      // has them: a shelf on Home. They load at start and on R.
-      let view = ""; // "home", "search", "favs" for the Favourites page…
-      let searchResults = []; // the last search's, kept while on another page
-      let lastFound = null; // the last search's full answer: a pasted playlist's title and misses
-      let recs = null; // null until loaded
+      let view = "";
+      let searchResults = [];
+      let lastFound = null;
+      let recs = null;
       let recsSeq = 0;
       let recsFailed = false;
       const REC_COPY = {
@@ -3099,7 +2954,6 @@
         pane.replaceChildren(list);
       }
 
-      // ── Results ──────────────────────────────────────────────────────
       function track(r, i) {
         const row = el("div", "track enter");
         row.dataset.id = r.id;
@@ -3133,7 +2987,6 @@
           album = el("div", "album", ago(r.playedAt));
           album.title = new Date(r.playedAt).toLocaleString();
         } else if (view === "library") {
-          // The folder it is in, as the TUI's library shows.
           album = el("div", "album", r.file_path.split(/[\\/]/).slice(-2, -1)[0] || "");
           album.title = r.file_path;
         } else {
@@ -3154,8 +3007,6 @@
         });
         add.addEventListener("dblclick", (e) => e.stopPropagation());
 
-        // Download, for a song not on disk; the Library holds only those
-        // that are. Quiet once downloaded, so the buttons stay in place.
         const dl = el("button", "add dl-btn");
         dl.type = "button";
         dl.setAttribute("aria-label", `Download ${r.title}`);
@@ -3227,7 +3078,6 @@
           el("span", "", view === "album" ? "#" : ""),
           el("span", "", "Title"),
           el("span", "col-album", { album: "Plays", library: "Folder", history: "Played" }[view] || "Album"),
-          // History keeps no lengths (db play_history).
           el("span", "", view === "history" ? "" : "Length"),
           el("span"),
         );
@@ -3235,7 +3085,6 @@
         list.setAttribute("role", "listbox");
         list.setAttribute("aria-label", { favs: "Favourites", search: "Songs", album: "Songs", artist: "Top songs", library: "Library", history: "History", playlist: "Songs" }[view]);
         list.append(el("div", "cursor"), ...results.map(track));
-        // An album or artist page draws its own header above the list.
         if (["album", "artist", "library", "history", "playlist", "favs", "myplaylist"].includes(view)) return { head, list };
         const top = el("div", "list-head");
         if (lastFound?.playlist) {
@@ -3264,10 +3113,6 @@
         rows[selected]?.scrollIntoView({ block: "nearest" });
       }
 
-      // A click puts the bar on the row at once; only the arrow keys
-      // glide it, a row at a time. Gliding to a clicked row swept the bar
-      // across the rows between while the clicked one, its hover gone,
-      // showed nothing.
       function select(i, glide = false) {
         if (!results.length) return;
         selected = Math.max(0, Math.min(results.length - 1, i));
@@ -3286,8 +3131,6 @@
         if (q === lastQuery && results.length) return;
         const mine = ++seq;
         view = "search";
-        // First search, or after an empty or error state: placeholder
-        // rows. Refining a list keeps it on screen, with the working line.
         if (!pane.querySelector(".list") || pane.querySelector(".skeleton")) skeleton();
         field.classList.add("busy");
         try {
@@ -3314,9 +3157,6 @@
         }
       }
 
-      // Search as you type, once typing pauses. Enter searches at once,
-      // or, on a search already shown, queues the selected song as the
-      // TUI's Enter does.
       query.addEventListener("input", () => {
         field.classList.toggle("has-text", query.value.length > 0);
         if (view !== "search") navTo("search");
@@ -3339,15 +3179,11 @@
         query.focus();
       });
 
-      // ── Layout: resizable sidebar and side panel ─────────────────────
-      // Widths are remembered between runs. Storage can be missing or
-      // refuse writes, so every access is guarded and the defaults stand
-      // in for anything it cannot give back.
       const app = $("app");
       const SIDE = { def: 240, min: 200, max: 400, collapsed: 76, snap: 150 };
       const RIGHT = { def: 320, min: 260, max: 520 };
       const MAIN_MIN = 380;
-      const GUTTERS = 8 * 2 + 8 * 2; // the app's padding and both splitters
+      const GUTTERS = 8 * 2 + 8 * 2;
       const layout = { side: SIDE.def, right: RIGHT.def, rightOpen: true, tab: "queue" };
       try {
         Object.assign(layout, JSON.parse(localStorage.getItem("ytmgo:layout") || "{}"));
@@ -3358,16 +3194,12 @@
         } catch {}
       };
 
-      // The sidebar either collapses to icons or sits between min and
-      // max; the main view never gets squeezed below MAIN_MIN.
       function apply() {
         const room = app.clientWidth - GUTTERS - MAIN_MIN;
         let right = layout.rightOpen ? Math.min(Math.max(layout.right, RIGHT.min), RIGHT.max) : 0;
         let side = layout.side < SIDE.snap ? SIDE.collapsed : Math.min(Math.max(layout.side, SIDE.min), SIDE.max);
         if (side + right > room) side = SIDE.collapsed;
         if (side + right > room) right = Math.max(RIGHT.min, room - side);
-        // No room for the panel even at its narrowest: hide it for now,
-        // without forgetting it was open.
         const squeezed = layout.rightOpen && side + right > room;
         app.style.setProperty("--side-w", `${side}px`);
         app.style.setProperty("--right-w", `${right}px`);
@@ -3407,8 +3239,6 @@
       dragSplitter(left, (x, box) => (layout.side = x - box.left - 8));
       dragSplitter(rightSplit, (x, box) => (layout.right = box.right - x - 8));
 
-      // Double-click puts a panel back to its default width; arrow keys
-      // resize from the keyboard, Enter folds or unfolds the sidebar.
       left.addEventListener("dblclick", () => {
         layout.side = SIDE.def;
         apply();
@@ -3436,8 +3266,6 @@
       left.addEventListener("keydown", (e) => keyResize(e, "side", 16));
       rightSplit.addEventListener("keydown", (e) => keyResize(e, "right", -16));
 
-      // The panel opens on the tab its button names; that tab's button
-      // again closes it. show opens it without toggling.
       function openPanel(tab, show = false) {
         layout.rightOpen = show || !(layout.rightOpen && layout.tab === tab);
         layout.tab = tab;
@@ -3463,18 +3291,12 @@
         else renderLyrics();
       }
 
-      // ── Queue ────────────────────────────────────────────────────────
-      // Go owns the queue (internal/gui/queue.go). Every change answers
-      // with the whole of it; the page draws that and plays its current
-      // track, and keeps no list of its own.
       let qs = { tracks: [], current: -1, shuffle: false, repeat: "off", next: null };
-      let landed = -1; // a row to flash once drawn: just dropped or added
+      let landed = -1;
       let clearArmed = false;
       const current = () => (qs.current >= 0 ? qs.tracks[qs.current] : null);
 
       function setQueue(s) {
-        // An older state arriving late (Go's QueueState.Version): what is
-        // shown is already newer, so it is dropped rather than undoing it.
         if (s.version < (qs.version ?? 0)) return;
         const moved = s.current !== qs.current;
         qs = s;
@@ -3484,10 +3306,6 @@
         $("next").title = qs.next ? `Next: ${qs.next.title} (n)` : "Next (n)";
       }
 
-      // The queue as Spotify shows it: the song playing first, then what
-      // comes next in the order it will play (shuffle included), then what
-      // has played. Go works out the order (queue.Order); rows keep the
-      // song's place in the queue as data-index.
       function renderQueue(follow = false) {
         const body = $("panel-body");
         if (layout.tab !== "queue") return;
@@ -3525,7 +3343,6 @@
         }
         if (played.length) {
           section("Played", played.length);
-          // Newest first: what just played sits nearest the top.
           [...played].reverse().forEach((i) => list.append(queueRow(qs.tracks[i], i, "played")));
         }
         body.replaceChildren(head, list);
@@ -3538,7 +3355,6 @@
         }
       }
 
-      // part is "now", "up" (with its place, n) or "played".
       function queueRow(t, i, part = "up", n = 0) {
         const row = el("div", `q-row ${part}` + (i === qs.current ? " current" : ""));
         row.tabIndex = 0;
@@ -3559,8 +3375,6 @@
         if (favSet.has(t.id)) time.append(qFav());
         time.append(t.duration || duration(t.duration_sec));
         row.append(num, cover(artOf(t), 120), who, time);
-        // The playing song is not removable: the TUI lets it be removed
-        // and then keeps playing it while the marker moves on.
         if (i !== qs.current) {
           const rm = el("button", "q-remove");
           rm.type = "button";
@@ -3575,8 +3389,6 @@
           row.append(rm);
         } else row.append(el("span"));
         row.addEventListener("dblclick", () => jump(i));
-        // The keys the TUI's queue pane has: Enter plays, d or Delete
-        // removes, ctrl+↑/↓ reorders; ↑/↓ move between rows.
         row.addEventListener("keydown", async (e) => {
           const n = qs.tracks.length;
           if (e.key === "Enter") {
@@ -3598,7 +3410,6 @@
           } else if (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "j" || e.key === "k") {
             e.preventDefault();
             e.stopPropagation();
-            // As drawn: the row above or below, whatever its place.
             const rows = [...$("panel-body").querySelectorAll(".q-row")];
             rows[rows.indexOf(row) + (e.key === "ArrowUp" || e.key === "k" ? -1 : 1)]?.focus();
           }
@@ -3619,8 +3430,6 @@
         start();
       }
 
-      // Clearing asks first, as the TUI's D does, but in place: the
-      // button turns into the question for a few seconds.
       let clearTimer;
       async function clearQueue() {
         if (!clearArmed) {
@@ -3640,12 +3449,9 @@
         setQueue(await Clear());
       }
 
-      // The TUI's Enter: to the end of the queue, and playing if nothing
-      // is. button, if given, turns into a tick for a moment.
       async function enqueue(t, button) {
         if (!t) return;
         if (playState === "stopped") begin(t);
-        // Added songs come next (Go's Add); landed says where it went.
         let s = await Add(t);
         if (playState === "stopped") {
           s = await Jump(s.landed);
@@ -3667,7 +3473,6 @@
         }, 1200);
       }
 
-      // Double-click: now, straight after the song playing.
       async function playNow(i) {
         select(i);
         const from = pageSource();
@@ -3677,8 +3482,6 @@
         start();
       }
 
-      // The TUI's e: every song listed, and the first of them playing if
-      // nothing is.
       async function queueAll() {
         if (!results.length) return;
         if (playState === "stopped") begin(results[0]);
@@ -3692,13 +3495,8 @@
         setQueue(s);
       }
 
-      // ── Drag and drop ────────────────────────────────────────────────
-      // Songs drag from the results, or from the queue itself, onto the
-      // queue. Pointer events rather than the browser's own drag and
-      // drop: it draws the card and the drop line as wanted, behaves the
-      // same in every WebView, and stays clear of Wails' file drop.
       const ghost = $("ghost");
-      const DRAG_FROM = 6; // px before a press becomes a drag, so clicks stay clicks
+      const DRAG_FROM = 6;
       let drag = null;
 
       function draggable(node, what) {
@@ -3733,17 +3531,11 @@
         text.append(el("div", "g-title", drag.track.title), el("div", "g-sub", drag.track.artist || ""));
         ghost.replaceChildren(cover(artOf(drag.track), 120), text);
         ghost.classList.add("show");
-        // A song dragged from the results needs somewhere to land; in a
-        // playlist of your own it can land among its songs instead.
         if (drag.kind === "result" && view !== "myplaylist" && (!layout.rightOpen || layout.tab !== "queue")) openPanel("queue", true);
         scrollLoop();
       }
 
-      // Where the song would land: before the first row whose middle is
-      // below the pointer, or at the end. Moving a queue row onto its own
-      // place changes nothing, so no line is drawn there.
       function locateDrop() {
-        // Over a playlist in the sidebar, the song goes into it.
         const pl = document.elementFromPoint(drag.px, drag.py)?.closest?.(".pl-item");
         for (const it of document.querySelectorAll(".pl-item.drop-on")) if (it !== pl) it.classList.remove("drop-on");
         pl?.classList.add("drop-on");
@@ -3759,9 +3551,6 @@
           line?.remove();
           return;
         }
-        // A song lands among Next up: before the first of its rows whose
-        // middle is below the pointer, or after the last, which is the end
-        // of the queue. drag.at is that place in the queue.
         const rows = [...body.querySelectorAll(".q-row.up")];
         let k = rows.findIndex((r) => {
           const b = r.getBoundingClientRect();
@@ -3780,14 +3569,10 @@
           line = el("div", "drop-line");
           list.append(line);
         }
-        // Under the row playing when nothing is to come yet.
         const after = rows[rows.length - 1] || list.querySelector(".q-row.now");
         line.style.top = `${k < rows.length ? rows[k].offsetTop : after ? after.offsetTop + after.offsetHeight : 0}px`;
       }
 
-      // A row of the playlist open in the main view moves within it:
-      // before the first row whose middle is below the pointer, or to the
-      // end. drag.plAt is that place; null when the pointer is elsewhere.
       function locatePlaylistDrop() {
         const list = view === "myplaylist" && drag.kind === "result" && drag.index >= 0 ? pane.querySelector(".mypl .list") : null;
         let line = list?.querySelector(".drop-line");
@@ -3805,7 +3590,6 @@
           return drag.py < b.top + b.height / 2;
         });
         if (at < 0) at = rows.length;
-        // Onto its own place: nothing would change, so no line.
         if (at === drag.index || at === drag.index + 1) {
           line?.remove();
           return;
@@ -3819,9 +3603,6 @@
         line.style.top = `${at < rows.length ? rows[at].offsetTop : last.offsetTop + last.offsetHeight}px`;
       }
 
-      // Near the top or bottom edge of the queue, it scrolls, faster the
-      // closer the pointer is, so a song can be dropped anywhere in a
-      // long queue.
       function scrollLoop() {
         if (!drag?.active) return;
         const body = $("panel-body");
@@ -3836,7 +3617,6 @@
           body.scrollTop += speed;
           locateDrop();
         }
-        // The same at the edges of a playlist being reordered.
         if (view === "myplaylist" && drag.kind === "result") {
           const v = pane.getBoundingClientRect();
           const s = drag.py < v.top + EDGE ? -Math.ceil((v.top + EDGE - drag.py) / 4) : drag.py > v.bottom - EDGE ? Math.ceil((drag.py - (v.bottom - EDGE)) / 4) : 0;
@@ -3866,7 +3646,7 @@
             results = page.tracks;
             selected = to;
             renderMyPlaylist();
-            loadPlaylists(); // the picture follows its first songs
+            loadPlaylists();
           } catch (err) {
             say("That didn’t save", { error: true, full: problemOf(err).detail });
           }
@@ -3889,17 +3669,11 @@
         }
       }
 
-      // ── Player ───────────────────────────────────────────────────────
-      // Plays the queue's current track. The audio is a direct stream
-      // yt-dlp resolves when a track starts; streams expire, so none is
-      // kept.
       const audio = $("audio");
       const toggle = $("toggle");
       const seek = $("seek");
       const seekFill = $("seek-fill");
-      let now = null; // { track, retried }
-      // stopped, playing or paused, as the TUI's player state: Enter
-      // starts a song only when stopped, not when paused.
+      let now = null;
       let playState = "stopped";
       let playSeq = 0;
       let seeking = false;
@@ -3918,13 +3692,8 @@
         rep.title = { off: "Repeat: off (r)", one: "Repeat this song (r)", all: "Repeat the queue (r)" }[qs.repeat];
       }
 
-      // What the player bar shows, so a song shown early (on the click,
-      // before the queue has answered) is not shown again when it starts.
       let shownId = null;
 
-      // Called the moment the user asks for a song: the player shows it,
-      // and the spinner, before anything has been asked of Go. t may be
-      // unknown (previous), then only the spinner.
       function begin(t) {
         if (t && t.id !== shownId) showTrack(t);
         setLoading(true);
@@ -3961,7 +3730,7 @@
         $("np-sub").replaceChildren(t.artist ? pageLink(t.artist, () => openArtistOf(t)) : "");
         text.title = albumOf(t) ? `${t.title}, ${t.artist}, from ${albumOf(t)}` : `${t.title}, ${t.artist}`;
         text.classList.remove("change");
-        void text.offsetWidth; // restart the entrance for each new track
+        void text.offsetWidth;
         text.classList.add("change");
         $("t-end").textContent = duration(t.duration_sec) || "0:00";
         for (const id of ["prev", "toggle", "next"]) $(id).disabled = false;
@@ -3975,10 +3744,8 @@
         }
       }
 
-      // Back to "Nothing playing yet", as after clearing the queue.
       function idle() {
         shownId = null;
-        // The TUI keeps the last song's lyrics after the queue is cleared.
         lyr = null;
         renderPanel();
         Presence(null, false, 0);
@@ -4004,9 +3771,6 @@
         setLoading(false);
       }
 
-      // Songs that failed in a row. Skipping on is right for one song
-      // that will not play; three in a row means something bigger is
-      // wrong, and skipping on would run through the whole list.
       let failures = 0;
 
       function setLoading(on) {
@@ -4014,17 +3778,13 @@
         seek.classList.toggle("loading", on);
       }
 
-      // Plays whatever the queue says is current, from at seconds.
       async function start(at = 0) {
         const track = current();
         if (!track) return;
         const fresh = !now || now.track.id !== track.id;
-        // retried stays with the song across restarts of it, so a stream
-        // that keeps failing is given up on rather than retried forever.
         now = {
           track,
           retried: fresh ? false : now.retried,
-          // History records a song once it has started, as the TUI's does.
           recorded: fresh ? false : now.recorded,
         };
         if (fresh) autoplayTried = false;
@@ -4051,13 +3811,9 @@
         if (mine !== playSeq) return;
         audio.src = url;
         if (at) audio.currentTime = at;
-        // A stream that will not play says so through the error event,
-        // which handles it once; play()'s own rejection is that same
-        // failure, so it is not handled again here.
         audio.play().catch(() => {});
       }
 
-      // What to do when a song cannot start, by why.
       async function cannotPlay(track, p) {
         audio.removeAttribute("src");
         console.error(p.detail);
@@ -4084,8 +3840,6 @@
         say(why, { error: true, sticky: true, full });
       }
 
-      // Next and previous as the TUI's n and p: next moves on even under
-      // repeat-one; previous restarts a song more than 3s in.
       async function next() {
         if (!qs.tracks.length) return;
         if (qs.next) begin(qs.next);
@@ -4108,8 +3862,6 @@
         setQueue(await Back());
         start();
       }
-      // A song that finished by itself: repeat-one plays it again, the
-      // end of the queue stops.
       async function ended() {
         const before = qs.current;
         const s = await Ended();
@@ -4124,7 +3876,7 @@
           return;
         }
         if (s.current === before && s.repeat === "one") {
-          now.recorded = false; // a replay is a play, as in the TUI
+          now.recorded = false;
           audio.currentTime = 0;
           audio.play().catch(() => {});
           return;
@@ -4144,8 +3896,6 @@
           } else if (results.length) playNow(Math.max(selected, 0));
           return;
         }
-        // A song that never started, or lost its stream: start it again,
-        // from where it stopped.
         if (!audio.getAttribute("src")) {
           start(audio.currentTime || 0);
           return;
@@ -4170,9 +3920,6 @@
         if (now && !now.recorded) {
           now.recorded = true;
           Played(now.track).catch(() => {});
-          // Last.fm: once the song has played past the point the rule
-          // gives (half, at most four minutes), it is scrobbled, with the
-          // time it started. -1 means not connected, or too short.
           const playing = now;
           playing.startedAt = Math.floor(Date.now() / 1000);
           playing.scrobbled = false;
@@ -4203,8 +3950,6 @@
           now.scrobbled = true;
           Scrobble(now.track, now.startedAt).catch(() => {});
         }
-        // With 30s left of the last song, autoplay adds what comes next,
-        // so it is ready when this one ends — the TUI's trigger.
         if (
           autoplayOn &&
           !autoplayTried &&
@@ -4220,10 +3965,6 @@
         }
       });
       audio.addEventListener("ended", ended);
-      // A stream that breaks mid-song has usually expired (they last
-      // some hours) or lost the network. Offline, wait for it to come
-      // back; otherwise fetch a new stream once and carry on from the
-      // same point.
       let resumeAt = null;
       audio.addEventListener("error", () => {
         if (!audio.getAttribute("src") || !now) return;
@@ -4253,7 +3994,6 @@
         seek.setAttribute("aria-valuenow", Math.round(ratio * length));
       }
 
-      // Click or drag anywhere on the bar; the song jumps on release.
       seek.addEventListener("pointerdown", (e) => {
         if (!now || !isFinite(audio.duration)) return;
         seeking = true;
@@ -4282,8 +4022,6 @@
         }
       });
 
-      // Volume is the TUI's Default Volume, saved in the settings both
-      // apps share. Saving waits for the slider to settle.
       const volume = $("volume");
       let lastVolume = 80;
       let volumeTimer;
@@ -4307,11 +4045,7 @@
       });
       Volume().then((v) => setVolume(v, false));
 
-      // The TUI's keys: Space, n / →, p / ←, l and h to seek 5s, + and −,
-      // s shuffle, r repeat, e queue everything listed.
       function playerKey(e) {
-        // A focused button, slider or splitter keeps Space and the arrows
-        // for itself: Space presses the button, arrows move the slider.
         const control = document.activeElement?.matches("button, input, [role=slider], [role=separator]");
         if (control && (e.key === " " || e.key.startsWith("Arrow"))) return false;
         switch (e.key) {
@@ -4395,8 +4129,6 @@
           }
           case "a":
           case "A": {
-            // On an album page, a queues it all; on an artist page, A
-            // switches songs and releases: the TUI's keys there.
             if (e.key === "a" && view === "album" && page) {
               queueAll();
               return true;
@@ -4412,8 +4144,6 @@
             return true;
           }
           case "f": {
-            // The focused queue row, else the selected song, else the one
-            // playing: the TUI's f works on whichever list has focus.
             const row = document.activeElement?.closest?.(".q-row");
             const t = row ? qs.tracks[+row.dataset.index] : results[selected] || now?.track;
             if (t) toggleFav(t);
@@ -4428,15 +4158,12 @@
         return false;
       }
 
-      // Keyboard first, as in the terminal app: / to search, arrows or
-      // j/k to move, Enter to queue, Escape back to the box.
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && drag?.active) {
           e.preventDefault();
           endDrag(false);
           return;
         }
-        // The Library's filter is typed into as the search box is.
         const typing = document.activeElement === query || document.activeElement?.classList.contains("lib-filter");
         if (document.querySelector("dialog[open]")) return;
         if (e.key === "/" && !typing) {
@@ -4444,7 +4171,6 @@
           query.focus();
           query.select();
         } else if (e.key === "Escape") {
-          // Back out of an album or artist page first, as the TUI's Esc.
           if (!typing && back()) return;
           query.focus();
           query.select();
@@ -4465,7 +4191,6 @@
         }
       });
 
-      // Media keys and the system's now-playing controls.
       if ("mediaSession" in navigator) {
         const ms = navigator.mediaSession;
         ms.setActionHandler("play", togglePlay);
@@ -4474,12 +4199,8 @@
         ms.setActionHandler("previoustrack", prev);
       }
 
-      // ── Album and artist pages ───────────────────────────────────────
-      // Opened from a song (a, A, or its album or artist name), they sit
-      // on a stack: Back and Esc return to what was there before, as the
-      // TUI's Esc steps back from album to artist to results.
       let stack = [];
-      let page = null; // the album or artist on screen
+      let page = null;
       let pageSeq = 0;
       let artistTab = "songs";
 
@@ -4527,8 +4248,6 @@
         return b;
       }
 
-      // extra is what the page's header needs that the fetch does not
-      // return: a home card's cover and line, for a playlist.
       async function openPage(kind, load, name, extra = {}) {
         stack.push(snapshot());
         const mine = ++pageSeq;
@@ -4536,7 +4255,6 @@
         page = null;
         results = [];
         selected = -1;
-        // The header's shape, and the rows, while it loads.
         skeleton();
         const head = el("div", "page-head" + (kind === "artist" ? " round" : ""));
         const info = el("div", "info");
@@ -4582,9 +4300,6 @@
         }
       }
 
-      // A song saved without page ids (history, older favourites, library
-      // files) is found on YouTube Music first (Go's Locate), while its
-      // page is already showing as loading.
       const NO_PAGE = "YouTube Music has no page for it";
       function openAlbumOf(t) {
         openPage(
@@ -4602,18 +4317,12 @@
       }
       async function artistOfSong(t) {
         if (t.artist_browse_id) return fetchArtist(t.artist_browse_id);
-        // Songs saved before they carried an artist id reach the
-        // artist through their album, as in the TUI.
         if (t.album_browse_id) return fetchArtistOfAlbum(t.album_browse_id);
         const l = await Locate(t);
         if (l.artist_browse_id) return fetchArtist(l.artist_browse_id);
         if (l.album_browse_id) return fetchArtistOfAlbum(l.album_browse_id);
         throw JSON.stringify({ kind: "unavailable", detail: NO_PAGE });
       }
-      // A song's names as links, Spotify's way: the title opens the
-      // album it is from, the artist the artist's page. In the main
-      // view, not on that very page, where they would lead nowhere new;
-      // the queue and the player link wherever the main view is (always).
       const titleLink = (t, cls, always = false) =>
         (!always && view === "album") || !t.title ? el("div", cls, t.title || "") : wrapLink(cls, t.title, () => openAlbumOf(t));
       const artistLink = (t, always = false) => ((!always && view === "artist") || !t.artist ? t.artist || "" : pageLink(t.artist, () => openArtistOf(t)));
@@ -4623,7 +4332,6 @@
         return d;
       }
 
-      // "51 min", "1 hr 4 min": an album's length, the way a header says it.
       function long(secs) {
         const h = Math.floor(secs / 3600);
         const m = Math.round((secs % 3600) / 60);
@@ -4641,7 +4349,6 @@
           a.append(...actions);
           info.append(a);
         }
-        // A URL, or a picture already made (or none: plArt).
         const art = typeof coverURL === "string" ? cover(coverURL, 320) : coverURL;
         if (art) head.append(art);
         head.append(info);
@@ -4685,8 +4392,6 @@
         moveCursor();
       }
 
-      // A YouTube Music playlist opened from Home: the album page's
-      // shape, with each song's own cover, as the playlist mixes albums.
       function renderPlaylist() {
         const p = page;
         const n = p.tracks.length;
@@ -4761,9 +4466,6 @@
         pane.replaceChildren(backButton(), head, seg, grid);
       }
 
-      // Play: every song of the page into the queue, starting with the
-      // first, whatever was playing.
-      // from is the album or playlist played, for the quick tiles on Home.
       async function playList(tracks, from) {
         if (!tracks.length) return;
         if (from) PlayedFrom(from);
@@ -4772,9 +4474,6 @@
         start();
       }
 
-      // ── Favourites ───────────────────────────────────────────────────
-      // Go keeps them, newest first, saved as the TUI saves them; the
-      // page keeps the ids to mark ♥ wherever a favourite shows.
       let favs = [];
       let favSet = new Set();
 
@@ -4808,8 +4507,6 @@
         m.title = "Favourite";
         return m;
       };
-      // Every ♥ on screen: on result rows, in the player, and the marks
-      // on queue rows.
       function paintHearts() {
         for (const b of document.querySelectorAll(".heart[data-id]")) paintHeart(b);
         for (const row of document.querySelectorAll(".q-row")) {
@@ -4822,7 +4519,6 @@
 
       async function toggleFav(t, button) {
         const was = favSet.has(t.id);
-        // On the Favourites page a removed song leaves its row first.
         const leaving = view === "favs" && was ? pane.querySelectorAll(".list .track")[results.findIndex((r) => r.id === t.id)] : null;
         const list = await ToggleFavourite(t);
         setFavs(list);
@@ -4839,8 +4535,6 @@
         if (view === "favs") showFavs();
       }
 
-      // Favourites: the songs with ♥, the artists followed, the albums
-      // liked, a tab each.
       let favTab = "songs";
       function showFavs() {
         const top = el("div", "list-head");
@@ -4895,10 +4589,6 @@
         pane.replaceChildren(top, seg, body);
       }
 
-      // ── Your playlists ───────────────────────────────────────────────
-      // Kept in Go (gui/myplaylists.go), in the database the TUI reads
-      // too. The sidebar lists them; a song dropped on one, or sent from
-      // its right-click menu, goes into it.
       let myPlaylists = [];
       async function loadPlaylists() {
         myPlaylists = (await MyPlaylists()) || [];
@@ -4926,12 +4616,10 @@
       loadPlaylists();
       $("pl-new").addEventListener("click", () => newPlaylist([]));
 
-      // Opens over whatever is on screen; Back returns to it.
       function openMyPlaylist(id, name) {
         openPage("myplaylist", () => MyPlaylist(id), name);
       }
 
-      // A name, asked in a dialog; null when cancelled.
       function askName(title, ok, value = "") {
         const d = $("name-ask");
         $("name-title").textContent = title;
@@ -4966,7 +4654,6 @@
         }
       }
 
-      // The song at i out of the playlist open: its ✕, and the menu's.
       async function removeFromMyPlaylist(i) {
         try {
           page = { ...page, ...(await RemoveFromPlaylist(page.id, i)) };
@@ -5037,11 +4724,6 @@
           else it.removeAttribute("aria-current");
       }
 
-      // ── The song menu ────────────────────────────────────────────────
-      // Right-click on any song: into a playlist, into the queue, or to
-      // its album or artist.
-      // What a song can be asked to do, wherever it shows. ctx.remove is
-      // where it is listed and can be taken out of: a playlist, the queue.
       function songMenu(e, t, ctx = {}) {
         e.preventDefault();
         const menu = $("menu");
@@ -5056,7 +4738,6 @@
           return b;
         };
         const onDisk = !!t.file_path;
-        // A link is for a song YouTube Music has; a file has none.
         const hasLink = /^[\w-]{11}$/.test(t.id);
         menu.replaceChildren(
           el("div", "m-label", t.title),
@@ -5080,14 +4761,12 @@
           ...myPlaylists.map((p) => item(p.name, () => addToPlaylist(p, [t]))),
         );
         menu.hidden = false;
-        // Where the pointer is, kept inside the window.
         const r = menu.getBoundingClientRect();
         menu.style.left = `${Math.min(e.clientX, innerWidth - r.width - 8)}px`;
         menu.style.top = `${Math.max(8, Math.min(e.clientY, innerHeight - r.height - 8))}px`;
         menu.querySelector("button")?.focus();
       }
 
-      // Start radio: the song, then songs like it, after what is playing.
       async function startRadio(t) {
         say(`Finding songs like “${t.title}”…`, { sticky: true });
         let tracks;
@@ -5125,8 +4804,6 @@
         }
       }, true);
 
-      // ── Followed artists and liked albums ────────────────────────────
-      // Kept in Go (gui/saved.go), in the database the TUI reads too.
       let saved = { artist: [], album: [] };
       const isSaved = (kind, id) => saved[kind].some((s) => s.id === id);
       async function loadSaved() {
@@ -5150,7 +4827,6 @@
         return on;
       }
 
-      // An artist page's Follow, which reads Following once it is.
       function followButton(item) {
         const b = pill("", () => {}, false);
         const paint = (on) => {
@@ -5163,7 +4839,6 @@
         return b;
       }
 
-      // An album page's ♥, as a song's: filled once the album is liked.
       function likeButton(item) {
         const b = el("button", "heart like");
         b.type = "button";
@@ -5183,8 +4858,6 @@
         return b;
       }
 
-      // A followed artist or a liked album, as a card: it opens; an
-      // album's button plays it.
       function savedCard(s) {
         if (s.kind === "artist") return cardShell("artist", s.coverURL, s.title, "Artist", () => openPage("artist", () => fetchArtist(s.id), s.title));
         const load = () => fetchAlbum(s.id);
@@ -5204,10 +4877,6 @@
         );
       }
 
-      // ── Pages ────────────────────────────────────────────────────────
-      // The sidebar's pages, in the TUI's order. Search keeps its query
-      // and results while another page is open.
-      // again redraws a page already open: R on Home.
       function navTo(page, again = false) {
         stack = [];
         pageSeq++;
@@ -5219,8 +4888,6 @@
             pane.scrollTo({ top: 0, behavior: "smooth" });
             return;
           }
-          // Shelves shown before stay up while they are read again: a
-          // follow or a play since then changes them.
           if (home) loadHome();
           view = "home";
           results = [];
@@ -5267,8 +4934,6 @@
           renderSettings();
           return;
         }
-        // Search: the last results, or what to type, and the box
-        // ready to type in.
         query.focus();
         if (view === "search") return;
         selected = 0;
@@ -5281,11 +4946,8 @@
       }
       for (const b of document.querySelectorAll(".nav-item[data-page]")) b.addEventListener("click", () => navTo(b.dataset.page));
 
-      // ── Settings ─────────────────────────────────────────────────────
-      // The settings the GUI has so far, saved where the TUI keeps them.
-      // The rest of the TUI's join as their features do.
       let lfm = { available: false, user: "", waiting: false, authURL: "" };
-      let lfmNote = null; // { text, error } shown under the Last.fm row
+      let lfmNote = null;
       let lfmPoll = null;
       let lfmDeadline = 0;
 
@@ -5314,7 +4976,6 @@
         const box = el("div", "settings");
         box.append(el("h2", "", "Settings"));
 
-        // Search results, 5–100 in fives, as the TUI's Search Limit.
         const out = el("output", "", String(s.searchLimit));
         const step = async (d) => {
           out.textContent = await SetSearchLimit(+out.textContent + d);
@@ -5327,7 +4988,6 @@
         stepper.append(less, out, more);
         box.append(setting("Search results", "How many songs a search, or the home list, shows.", stepper));
 
-        // Autoplay, the same switch as the ∞ in the player.
         const sw = el("button", "switch");
         sw.type = "button";
         sw.setAttribute("role", "switch");
@@ -5336,8 +4996,6 @@
         sw.addEventListener("click", () => $("autoplay").click());
         box.append(setting("Autoplay", "When the queue runs out, keep playing songs like the ones you played.", sw));
 
-        // Downloads: the format, and the folder, picked with Windows' own
-        // dialog.
         const fmt = el("div", "seg");
         for (const [key, label] of [
           ["m4a", "M4A"],
@@ -5352,8 +5010,6 @@
           });
           fmt.append(t);
         }
-        // Playback mode, the TUI's: 0 stream, 1 download while playing,
-        // 2 download first (internal/settings).
         const modes = el("div", "seg");
         for (const [key, label] of [
           [0, "Stream"],
@@ -5395,7 +5051,6 @@
           setting("Download folder", "Where downloads are saved.", [button("Open", openDownloads), button("Change…", chooseFolder)], el("div", "path", s.downloadDir)),
         );
 
-        // Last.fm, by state, as the TUI's row.
         let control;
         let note = null;
         const noteFor = (n) => {
@@ -5426,7 +5081,6 @@
           note = noteFor(lfmNote);
           control = button("Connect", connectLastFM, true);
         }
-        // Copy Link As and Discord RPC, the TUI's rows.
         const host = el("div", "seg");
         for (const [key, label] of [
           [false, "youtube.com"],
@@ -5458,8 +5112,6 @@
         pane.replaceChildren(box);
       }
 
-      // Settings' last section: what ytmgo is, which version, whether a
-      // newer one is out, and where to find more.
       const REPO = "https://github.com/anas1412/ytmgo";
       function aboutApp() {
         const box = el("section", "about-app");
@@ -5475,7 +5127,6 @@
         box.append(head);
         box.append(el("p", "", "Music from YouTube Music, on your computer: search, play, download and keep your own playlists. Free and open source, under the MIT licence."));
 
-        // Whether there is something newer, from the check at start.
         let status = "Updates are checked when ytmgo starts.";
         if (dev) status = "Updates are off for development builds.";
         else if (update?.available) status = `Version ${update.latest.replace(/^v/, "")} is out.`;
@@ -5495,7 +5146,6 @@
         return box;
       }
 
-      // Links open in the user's browser, through Wails.
       function openLink(url) {
         if (window.runtime?.BrowserOpenURL) window.runtime.BrowserOpenURL(url);
         else window.open(url, "_blank");
@@ -5513,7 +5163,6 @@
         }
         if (lfm.waiting) {
           openLink(lfm.authURL);
-          // Asks every 3s, for ten minutes, as the TUI does.
           lfmDeadline = Date.now() + 10 * 60 * 1000;
           clearInterval(lfmPoll);
           lfmPoll = setInterval(checkLastFM, 3000);
@@ -5549,14 +5198,9 @@
         renderSettings();
       }
 
-      // ── Lyrics ───────────────────────────────────────────────────────
-      // Asked of Go when a song starts (cached there, so a song heard
-      // before needs no network). Synced lines follow the song, the one
-      // being sung a third of the way down; scrolling by hand stops that
-      // until the next song or "Back to the current line".
-      let lyr = null; // { id, state: "loading" | "ok" | "none" | "error", view, problem }
+      let lyr = null;
       let lyrSeq = 0;
-      let lyrShown = ""; // what the panel shows, so a resize does not redraw it
+      let lyrShown = "";
       let lyrFollow = true;
       let lyrAt = -1;
 
@@ -5636,7 +5280,6 @@
         followLyrics(true);
       }
 
-      // Marks the line being sung and keeps it in view.
       function followLyrics(jump = false) {
         if (layout.tab !== "lyrics" || lyr?.state !== "ok" || !lyr.view.synced || !now || now.track.id !== lyr.id) return;
         const lines = lyr.view.lines;
@@ -5656,7 +5299,6 @@
         if (p) body.scrollTo({ top: p.offsetTop - body.clientHeight / 3, behavior: jump ? "auto" : "smooth" });
       }
 
-      // A hand on the wheel, or on the scrollbar, means reading ahead.
       function stopFollowing() {
         if (layout.tab !== "lyrics" || lyr?.state !== "ok" || !lyr.view.synced || !lyrFollow) return;
         lyrFollow = false;
@@ -5673,25 +5315,17 @@
       $("panel-body").addEventListener("wheel", stopFollowing, { passive: true });
       $("panel-body").addEventListener("touchmove", stopFollowing, { passive: true });
       $("panel-body").addEventListener("pointerdown", (e) => {
-        // The scrollbar, not a line.
         if (e.target === $("panel-body")) stopFollowing();
       });
       audio.addEventListener("timeupdate", () => followLyrics());
       audio.addEventListener("seeked", () => {
         followLyrics(true);
-        // Discord counts the elapsed time from where the song is.
         if (now && !audio.paused) Presence(now.track, true, audio.currentTime);
       });
 
-      // ── About ────────────────────────────────────────────────────────
-      // The song playing, large, and who made it: the artist's photo,
-      // audience and bio from their YouTube Music page, as Spotify's
-      // now-playing view has them. Opened by the tab or by clicking the
-      // cover in the player. The artist loads the first time the tab
-      // shows a song, and is kept for it.
-      let about = null; // { id, state: "loading" | "ok" | "none" | "error", artist, problem }
+      let about = null;
       let aboutShown = "";
-      const aboutOf = new Map(); // song id → its ArtistView
+      const aboutOf = new Map();
 
       async function loadAbout(t) {
         about = { id: t.id, state: "loading" };
@@ -5732,9 +5366,6 @@
         body.scrollTop = 0;
       }
 
-      // The artist, Spotify's "About the artist" card: their photo with
-      // the heading over it, name, audience and Follow, then the bio,
-      // four lines of it until Show more.
       function artistCard() {
         const card = el("section", "about-card");
         if (about.state === "loading") {
@@ -5768,7 +5399,6 @@
             more.textContent = open ? "Show less" : "Show more";
           });
           card.append(bio, more);
-          // Short bios need no button.
           requestAnimationFrame(() => (more.hidden = bio.scrollHeight <= bio.clientHeight + 1));
         }
         return card;
@@ -5782,10 +5412,6 @@
         openPanel("about");
       });
 
-      // ── Window ───────────────────────────────────────────────────────
-      // The title bar's buttons, through Wails' runtime. Double-clicking
-      // the bar maximises, as a system title bar does; the maximise
-      // button shows restore while maximised.
       const win = window.runtime;
       async function paintMax() {
         const max = (await win?.WindowIsMaximised?.()) || false;
@@ -5802,30 +5428,23 @@
       window.addEventListener("resize", paintMax);
       paintMax();
 
-      // ── Links and keys ───────────────────────────────────────────────
       async function copyLink(t) {
         const link = await ShareLink(t);
         if (!link) {
           say(`No link for “${t.title}”`, { full: `“${t.title}” is a file on this computer, with no link to share.` });
           return;
         }
-        // Wails' clipboard first: WebView2 asks permission for the web one.
         const ok = window.runtime?.ClipboardSetText ? await window.runtime.ClipboardSetText(link) : await navigator.clipboard.writeText(link).then(() => true, () => false);
         if (ok) say("Copied link", { full: `Copied ${link}` });
         else say("Couldn’t copy the link", { error: true, full: link });
       }
       $("keys").addEventListener("click", (e) => {
-        if (e.target === $("keys")) $("keys").close(); // the backdrop
+        if (e.target === $("keys")) $("keys").close();
       });
 
-      // ── History ──────────────────────────────────────────────────────
-      // The newest 100 plays, read again on every visit, as in the TUI.
-      // A song is recorded when it starts (Played).
       let histSeq = 0;
-      const historyShown = 100; // as Go's History
+      const historyShown = 100;
 
-      // "just now", "5 min ago", "3 hours ago", "2 days ago", then "Jan 2":
-      // the TUI's relativeTime.
       function ago(iso) {
         const t = new Date(iso);
         const s = (Date.now() - t) / 1000;
@@ -5881,19 +5500,11 @@
         if (view === "history") renderHistory();
       }
 
-      // ── Home ─────────────────────────────────────────────────────────
-      // Home is made of your own listening (Go's Home): new releases from
-      // the artists you follow, your top artists, their songs, artists
-      // like them, what you played lately and the albums you liked. Above
-      // them, as on Spotify, quick tiles and the recommendations from your
-      // history. Nothing regional: YouTube Music's own home is not used.
-      let home = null; // the feed, once loaded
+      let home = null;
       let homeSeq = 0;
-      let homeFailed = null; // the problem, while the feed will not load
-      let recent = []; // the albums and playlists played lately, for the quick tiles
+      let homeFailed = null;
+      let recent = [];
 
-      // The album or playlist page open, as a source for the quick tiles;
-      // null on any other page.
       function pageSource() {
         if (!page) return null;
         if (view === "album") return { kind: "album", id: page.browseID, title: page.title, subtitle: page.artist, coverURL: page.coverURL };
@@ -5938,7 +5549,6 @@
         }
         if (home?.shelves.length) for (const s of home.shelves) box.append(shelfOf(s.title, s.strapline, s.cards.map(card)));
         else if (home) {
-          // Nothing followed, liked or played yet: Home is made of those.
           const n = el("div", "shelf");
           notice(n, "Home fills up as you listen", "Follow artists and like albums from their pages, and play some music: their new releases, similar artists and your favourites show up here.", null, null, false);
           box.append(n);
@@ -5958,7 +5568,6 @@
         pane.scrollTop = keep;
       }
 
-      // A tile opens; its round button, shown under the pointer, plays.
       function tileOf(art, name, title, open, play) {
         const tile = el("div", "tile");
         tile.tabIndex = 0;
@@ -5990,8 +5599,6 @@
         const fav = tileOf(heart, "Favourites", `${favs.length} ${favs.length === 1 ? "song" : "songs"}`, () => navTo("favs"), () => playList(favs));
         fav.classList.add("fav");
         grid.append(fav);
-        // Then the albums and playlists played lately, newest first, as
-        // Spotify's: the tile opens the page, its button plays it.
         for (const src of recent) {
           const load = { album: () => fetchAlbum(src.id), myplaylist: () => MyPlaylist(+src.id) }[src.kind] || (() => fetchPlaylist(src.id));
           const extra = src.kind === "playlist" ? { coverURL: src.coverURL, subtitle: src.subtitle } : {};
@@ -6058,9 +5665,7 @@
         return s;
       }
 
-      // A card: the whole of it opens, its round button plays.
       function cardShell(kind, coverURL, title, sub, open, play) {
-        // k-: a song row's .artist and .album styles are not a card's.
         const c = el("div", "card k-" + kind);
         c.tabIndex = 0;
         c.setAttribute("role", "button");
@@ -6090,7 +5695,6 @@
 
       function songCard(t) {
         const c = cardShell("song", artOf(t), t.title, t.artist, () => playTrack(t), () => playTrack(t));
-        // The card plays; its artist line opens the artist.
         if (t.artist) c.querySelector(".c-sub").replaceChildren(artistLink(t, true));
         draggable(c, () => ({ kind: "result", index: -1, track: t }));
         c.addEventListener("contextmenu", (e) => songMenu(e, t));
@@ -6136,11 +5740,7 @@
         notice(pane, "Search YouTube Music", "Type a song, an artist or an album. A YouTube or Spotify playlist link opens the playlist.", null, null, false);
       }
 
-      // ── Library ──────────────────────────────────────────────────────
-      // The download folder and the user's own folders, scanned by Go.
-      // The page's own box filters it by title or artist, as the TUI's
-      // search box does on its Library tab.
-      let lib = null; // null until the first scan is in
+      let lib = null;
       let libFilter = "";
 
       async function renderLibrary() {
@@ -6193,8 +5793,6 @@
         fillLibrary();
       }
 
-      // The list under the header, redrawn as the filter changes, so the
-      // box keeps its focus.
       function fillLibrary() {
         const body = pane.querySelector(".lib");
         if (view !== "library" || !body || lib === null) return;
@@ -6227,8 +5825,6 @@
         if (view === "settings") renderSettings();
       }
 
-      // Asks before anything irreversible; Enter or the button confirms,
-      // Esc or Cancel does not.
       function ask(title, body, ok) {
         const d = $("ask");
         $("ask-title").textContent = title;
@@ -6239,10 +5835,6 @@
         return answerOf(d).then((v) => v === "yes");
       }
 
-      // The button a dialog's form was sent with, or null for Esc. From
-      // the submit itself, which carries the button, rather than from the
-      // close event that follows it: that one can come late, or, seen
-      // in Chromium on a second showing, not at all.
       function answerOf(d) {
         const form = d.querySelector("form");
         return new Promise((res) => {
@@ -6281,10 +5873,6 @@
         fillLibrary();
       });
 
-      // ── Downloads ────────────────────────────────────────────────────
-      // One at a time, as in the TUI. Go sends the whole list on every
-      // change; the page keeps the finished ids to mark ✓ wherever those
-      // songs show.
       let jobs = [];
       let dlDone = new Set();
       let jobsShape = "";
@@ -6312,8 +5900,6 @@
         if (view === "downloads") renderDownloads();
       }
 
-      // ✓ on the rows of songs that just finished.
-      // The player's download button: a quiet tick once the song is on disk.
       function paintNpDownload(done) {
         const b = $("np-dl");
         b.disabled = done;
@@ -6341,8 +5927,6 @@
           }
       }
 
-      // ffmpeg is fetched the first time anything is downloaded; a fetch
-      // that fails stops the download, and says why.
       function cannotDownload(err, what) {
         const p = problemOf(err);
         const tool = p.detail.includes("ffmpeg") || p.kind === "missing-tool";
@@ -6425,9 +6009,6 @@
         return row;
       }
 
-      // Redrawn whole when a download changes state; in between, only the
-      // running one's bar moves, so the page does not flicker under the
-      // pointer while a download counts up.
       function renderDownloads() {
         const shape = jobs.map((j) => j.id + j.status).join();
         const running = jobs.find((j) => j.status === "downloading");
@@ -6464,11 +6045,6 @@
         pane.scrollTop = scroll;
       }
 
-      // ── Updates ──────────────────────────────────────────────────────
-      // Asked once at start (Go's CheckUpdate). When a newer version is
-      // out, Update shows in the title bar; it asks, then downloads the
-      // installer and hands over to it: ytmgo closes, updates and opens
-      // again. Offline, or on a local build, nothing shows.
       let update = null;
       async function checkUpdate() {
         try {
@@ -6480,7 +6056,6 @@
         b.hidden = !update.available;
         b.title = `ytmgo ${update.latest} is out. You have ${update.current}.`;
       }
-      // Asks the first time; once it has failed, a click retries.
       $("update").addEventListener("click", async () => {
         const b = $("update");
         if (b.classList.contains("busy")) return;
@@ -6512,18 +6087,12 @@
       checkUpdate();
 
       window.runtime?.EventsOn("downloads", setJobs);
-      // A finished download marks its song in the queue, so it plays
-      // from the file from then on.
       window.runtime?.EventsOn("queue", (s) => setQueue(s));
       Downloads().then(setJobs);
 
-      // ── Autoplay ─────────────────────────────────────────────────────
-      // Keeps the music going when the queue runs out, with one song
-      // related to what was played lately (internal/gui AutoplayAdd).
       let autoplayOn = true;
-      let playbackMode = 0; // Settings' Playback, read at start
+      let playbackMode = 0;
       Settings().then((s) => (playbackMode = s.playbackMode));
-      // Tried for the song playing now, so the 30s trigger asks once.
       let autoplayTried = false;
 
       function autoplayButton() {
@@ -6546,8 +6115,6 @@
         });
       });
 
-      // Adds one suggestion; play also moves to it and starts it, for
-      // when the queue has already run out.
       async function suggest(play) {
         if (play) {
           setLoading(true);
@@ -6558,7 +6125,7 @@
           s = await AutoplayAdd();
         } catch (err) {
           const p = problemOf(err);
-          if (!play) return; // ahead of time: the end of the queue tries again
+          if (!play) return;
           setLoading(false);
           playState = "stopped";
           const offline = p.kind === "offline";
@@ -6583,9 +6150,6 @@
         if (st.moved) start();
       }
 
-      // ── Connection ───────────────────────────────────────────────────
-      // A slim banner while offline. Coming back runs the search that
-      // failed and resumes a song the connection cut off.
       function connection() {
         $("offline").hidden = navigator.onLine;
         if (!navigator.onLine) return;

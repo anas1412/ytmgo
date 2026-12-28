@@ -9,15 +9,6 @@ import (
 	"ytmgo/internal/queue"
 )
 
-// seedLegacy writes a database at path holding one queue track, with
-// that write still sitting in the write-ahead log.
-//
-// Getting there takes a detour: SQLite checkpoints and deletes the -wal
-// when the last connection closes cleanly, so simply writing and
-// closing leaves nothing to lose and would make the test below pass no
-// matter what the migration did. A -wal survives an *unclean* exit —
-// ytmgo killed, or the machine going down — so that is what this
-// simulates, by copying the files out from under a live connection.
 func seedLegacy(t *testing.T, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
@@ -31,8 +22,6 @@ func seedLegacy(t *testing.T, path string) {
 	if err := d.SaveQueue([]queue.Track{{ID: "abc", Title: "Kept", Artist: "Someone"}}, 0, false, false, false); err != nil {
 		t.Fatal(err)
 	}
-	// Snapshot while the connection is still open: the -wal is on disk
-	// and holds the write, exactly as after a kill.
 	for _, suffix := range []string{"", "-wal", "-shm"} {
 		b, err := os.ReadFile(live + suffix)
 		if err != nil {
@@ -49,8 +38,6 @@ func seedLegacy(t *testing.T, path string) {
 	}
 }
 
-// TestMigrateKeepsTheDatabase: the pre-v1 database moves to the new
-// path intact.
 func TestMigrateKeepsTheDatabase(t *testing.T) {
 	root := t.TempDir()
 	oldPath := filepath.Join(root, ".config", "ytmgo", "ytmgo.db")
@@ -76,15 +63,11 @@ func TestMigrateKeepsTheDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load queue: %v", err)
 	}
-	// The whole point: this row was in the write-ahead log, not the main
-	// file, when the move happened. Renaming the .db alone loses it.
 	if len(tracks) != 1 || tracks[0].Title != "Kept" {
 		t.Errorf("migrated queue is %+v, want the one seeded track", tracks)
 	}
 }
 
-// TestMigrateLeavesTheSidecars: nothing of the old database may remain,
-// or a later downgrade reopens a stale -wal against no main file.
 func TestMigrateLeavesNothingBehind(t *testing.T) {
 	root := t.TempDir()
 	oldPath := filepath.Join(root, "old", "ytmgo.db")
@@ -103,16 +86,12 @@ func TestMigrateLeavesNothingBehind(t *testing.T) {
 	}
 }
 
-// TestMigrateWillNotOverwrite: a database already at the new path wins.
-// Running an old and a new build alternately must not clobber the one
-// the new build has been writing to.
 func TestMigrateWillNotOverwrite(t *testing.T) {
 	root := t.TempDir()
 	oldPath := filepath.Join(root, "old", "ytmgo.db")
 	newPath := filepath.Join(root, "new", "ytmgo.db")
 	seedLegacy(t, oldPath)
 
-	// A different database at the destination, with a different track.
 	if err := os.MkdirAll(filepath.Dir(newPath), 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +121,6 @@ func TestMigrateWillNotOverwrite(t *testing.T) {
 	}
 }
 
-// TestMigrateOnFreshInstall: no old database is not an error.
 func TestMigrateOnFreshInstall(t *testing.T) {
 	root := t.TempDir()
 	if err := migrateLegacyDB(filepath.Join(root, "nope", "ytmgo.db"), filepath.Join(root, "new", "ytmgo.db")); err != nil {
@@ -150,8 +128,6 @@ func TestMigrateOnFreshInstall(t *testing.T) {
 	}
 }
 
-// TestMigrateIsIdempotent: running it twice is a no-op the second time,
-// which is what every launch after the upgrade does.
 func TestMigrateIsIdempotent(t *testing.T) {
 	root := t.TempDir()
 	oldPath := filepath.Join(root, "old", "ytmgo.db")
@@ -170,9 +146,6 @@ func TestMigrateIsIdempotent(t *testing.T) {
 	}
 }
 
-// TestPaneVisibilityRoundTrips: hiding the spectrum or the lyrics has
-// to survive a restart, which means the two flags must make it through
-// SaveSettings and back out of LoadSettings.
 func TestPaneVisibilityRoundTrips(t *testing.T) {
 	d, err := openAt(filepath.Join(t.TempDir(), "ytmgo.db"))
 	if err != nil {
@@ -180,7 +153,6 @@ func TestPaneVisibilityRoundTrips(t *testing.T) {
 	}
 	defer d.DB.Close()
 
-	// A fresh database opens with both panes on.
 	got, err := d.LoadSettings()
 	if err != nil {
 		t.Fatal(err)

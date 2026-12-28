@@ -1,26 +1,4 @@
 #!/usr/bin/env bash
-# push-to-aur.sh — push ytmgo PKGBUILD update to Arch User Repository
-#
-# Prerequisites:
-#   1. Arch Linux account: https://aur.archlinux.org/register/
-#   2. SSH key at ~/.ssh/aur, registered at https://aur.archlinux.org/account/
-#      (run `ssh-keygen -t ed25519 -f ~/.ssh/aur -N "" -C "aur@archlinux.org"` if needed)
-#   3. base-devel installed: sudo pacman -S base-devel
-#
-# Usage:
-#   bash dist/arch/push-to-aur.sh <version>
-#
-# Example:
-#   bash dist/arch/push-to-aur.sh v0.4.0
-#
-# What it does:
-#   1. Generates PKGBUILD + .SRCINFO for the given version
-#   2. Clones or pulls the AUR repo to /tmp/ytmgo-aur
-#   3. Copies the generated files
-#   4. Shows you the diff and asks before committing + pushing
-#
-# For first-time submission (package doesn't exist on AUR yet):
-#   The script will auto-create it on first push.
 
 set -euo pipefail
 
@@ -57,7 +35,6 @@ cp "$GEN_DIR/PKGBUILD" "$CLONE_DIR/PKGBUILD"
 cp "$GEN_DIR/.SRCINFO" "$CLONE_DIR/.SRCINFO"
 rm -rf "$GEN_DIR"
 
-# Check if anything actually changed
 cd "$CLONE_DIR"
 if git diff --quiet && git diff --cached --quiet && [[ -z "$(git status --porcelain)" ]]; then
   echo ""

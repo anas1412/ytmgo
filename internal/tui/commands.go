@@ -28,22 +28,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// ─── Intervals ─────────────────────────────────────────────────────────
-
-// progressTickInterval drives the periodic 500ms tick for idle tip rotation
-// and dev-mode position simulation.
 const progressTickInterval = time.Second / 2
 
-// playerTickInterval drives the smooth progress interpolation in the
-// player bar. Each tick re-renders the whole frame, so the rate is a
-// direct CPU cost: 100ms is plenty for a bar that advances about one
-// cell per second, and halves the work the old 50ms did.
 const playerTickInterval = 100 * time.Millisecond
 
-// ─── Search ─────────────────────────────────────────────────────────────
-
-// searchCmd fires a YouTube Music search in a goroutine and sends
-// results back.
 func searchCmd(query string, limit int) tea.Cmd {
 	return func() tea.Msg {
 		results, err := search.Search(query, limit)
@@ -51,15 +39,12 @@ func searchCmd(query string, limit int) tea.Cmd {
 			return SearchResultsMsg{Error: err}
 		}
 		if results == nil {
-			results = []search.Result{} // never nil
+			results = []search.Result{}
 		}
 		return SearchResultsMsg{Results: results}
 	}
 }
 
-// playlistCmd fetches a pasted playlist link and hands its tracks to
-// the results panel, so a link behaves like any other search: the same
-// list, the same keys, the same `a` to queue it all.
 func playlistCmd(ref search.PlaylistRef) tea.Cmd {
 	return func() tea.Msg {
 		title, results, missed, err := search.PlaylistTracks(ref)
@@ -75,14 +60,10 @@ func playlistCmd(ref search.PlaylistRef) tea.Cmd {
 	}
 }
 
-// ─── Last.fm ────────────────────────────────────────────────────────
-
 func lastfmTrack(t queue.Track) lastfm.Track {
 	return lastfm.Track{Artist: t.Artist, Title: t.Title, Album: t.Album, Duration: t.DurationSec}
 }
 
-// lastfmNowPlayingCmd tells Last.fm a track has started. Silent on
-// success; a failure surfaces once in the status line.
 func lastfmNowPlayingCmd(sessionKey string, t queue.Track) tea.Cmd {
 	return func() tea.Msg {
 		if err := lastfm.NowPlaying(sessionKey, lastfmTrack(t)); err != nil {
@@ -92,7 +73,6 @@ func lastfmNowPlayingCmd(sessionKey string, t queue.Track) tea.Cmd {
 	}
 }
 
-// lastfmScrobbleCmd records a play that began at startedAt.
 func lastfmScrobbleCmd(sessionKey string, t queue.Track, startedAt time.Time) tea.Cmd {
 	return func() tea.Msg {
 		if err := lastfm.Scrobble(sessionKey, lastfmTrack(t), startedAt); err != nil {
@@ -102,8 +82,6 @@ func lastfmScrobbleCmd(sessionKey string, t queue.Track, startedAt time.Time) te
 	}
 }
 
-// lastfmTokenCmd starts connecting an account: the token the user
-// approves in a browser.
 func lastfmTokenCmd() tea.Cmd {
 	return func() tea.Msg {
 		tok, err := lastfm.GetToken()
@@ -111,9 +89,6 @@ func lastfmTokenCmd() tea.Cmd {
 	}
 }
 
-// lastfmSessionCmd finishes connecting: trades the approved token for
-// the permanent key. polled marks a background check as opposed to the
-// user pressing Enter.
 func lastfmSessionCmd(token string, polled bool) tea.Cmd {
 	return func() tea.Msg {
 		sess, err := lastfm.GetSession(token)
@@ -121,26 +96,16 @@ func lastfmSessionCmd(token string, polled bool) tea.Cmd {
 	}
 }
 
-// lastfmPollInterval is how often a pending approval is checked. Last.fm
-// answers "not yet" cheaply, and a few seconds is well under the time it
-// takes to switch windows and click Allow.
 const lastfmPollInterval = 3 * time.Second
 
-// lastfmPollTimeout is how long the poll keeps asking before giving up
-// and handing the row back. The token itself lives an hour; nobody who
-// has not clicked in ten minutes is about to.
 const lastfmPollTimeout = 10 * time.Minute
 
-// lastfmPollCmd asks again after the interval.
 func lastfmPollCmd(token string) tea.Cmd {
 	return tea.Tick(lastfmPollInterval, func(time.Time) tea.Msg {
 		return LastFMPollMsg{Token: token}
 	})
 }
 
-// historySeeds returns the most recent unique videoIds from play
-// history (newest first). Legacy entries (TIDAL numeric IDs, library
-// file paths) are skipped: they can't seed a YouTube Music radio.
 func historySeeds(database *db.DB, max int) []string {
 	if database == nil {
 		return nil
@@ -156,9 +121,6 @@ func historySeeds(database *db.DB, max int) []string {
 	return search.Seeds(ids, max)
 }
 
-// fetchRecommendationsCmd fires a request for YouTube Music radio
-// recommendations seeded from the user's listening history.
-// seq is the generation counter — stale responses are ignored.
 func fetchRecommendationsCmd(seq, limit int, db *db.DB) tea.Cmd {
 	return func() tea.Msg {
 		results, err := search.FetchRecommendations(limit, historySeeds(db, search.SeedCount))
@@ -172,15 +134,12 @@ func fetchRecommendationsCmd(seq, limit int, db *db.DB) tea.Cmd {
 	}
 }
 
-// fetchAutoplayCmd fetches a small batch of recommendations to continue
-// playback when the queue runs dry. Uses a fixed small limit so autoplay
-// never floods the queue with dozens of tracks.
 func fetchAutoplayCmd(db *db.DB) tea.Cmd {
 	const autoplayBatch = 1
 	return func() tea.Msg {
 		results, err := search.FetchRecommendations(autoplayBatch, historySeeds(db, search.SeedCount))
 		if err != nil || len(results) == 0 {
-			return nil // silent — no results to autoplay
+			return nil
 		}
 		tracks := make([]queue.Track, len(results))
 		for i, r := range results {
@@ -190,13 +149,6 @@ func fetchAutoplayCmd(db *db.DB) tea.Cmd {
 	}
 }
 
-// ─── Albums ─────────────────────────────────────────────────────────
-
-// openAlbumCmd fetches one album's tracklist and converts it to
-// playable results, so the left panel can render it like any other list.
-// seq is the generation counter — a slow response for a superseded
-// open request is dropped by the handler instead of overwriting the
-// album the user asked for later.
 func openAlbumCmd(a ytmusic.Album, seq int) tea.Cmd {
 	return func() tea.Msg {
 		full, err := ytmusic.AlbumTracks(a.BrowseID)
@@ -208,9 +160,6 @@ func openAlbumCmd(a ytmusic.Album, seq int) tea.Cmd {
 	}
 }
 
-// openArtistCmd fetches an artist page. The top songs are converted to
-// search results here, so the artist view feeds the same list renderer
-// as search and albums do.
 func openArtistCmd(browseID string, seq int) tea.Cmd {
 	return func() tea.Msg {
 		a, err := ytmusic.Artist(browseID)
@@ -222,24 +171,17 @@ func openArtistCmd(browseID string, seq int) tea.Cmd {
 	}
 }
 
-// artistBehindAlbumCmd fetches the artist page an album belongs under,
-// so an album opened with i lands in the same place it would have if
-// the user had walked in through the artist's releases: esc steps back
-// to the discography, A flips to the top songs.
 func artistBehindAlbumCmd(artistBrowseID, albumBrowseID string) tea.Cmd {
 	return func() tea.Msg {
 		msg, ok := openArtistCmd(artistBrowseID, 0)().(ArtistLoadedMsg)
 		if !ok || msg.Error != nil {
-			return nil // the album is still usable on its own
+			return nil
 		}
 		msg.ForAlbum = albumBrowseID
 		return msg
 	}
 }
 
-// artistViaAlbumCmd resolves an artist id the track never carried.
-// Rows saved before ArtistBrowseID existed have only the album, and the
-// album page's byline links to the artist.
 func artistViaAlbumCmd(albumBrowseID string, seq int) tea.Cmd {
 	return func() tea.Msg {
 		alb, err := ytmusic.AlbumTracks(albumBrowseID)
@@ -256,15 +198,12 @@ func artistViaAlbumCmd(albumBrowseID string, seq int) tea.Cmd {
 	}
 }
 
-// AlbumDownloadMsg asks the model to enqueue a fetched album's tracks.
 type AlbumDownloadMsg struct {
 	Album ytmusic.Album
 	Dir   string
 	Error error
 }
 
-// downloadAlbumCmd fetches an album's tracklist so the model can enqueue
-// every track into "<parent>/<Artist> - <Album>/".
 func downloadAlbumCmd(a ytmusic.Album, parentDir string) tea.Cmd {
 	return func() tea.Msg {
 		full, err := ytmusic.AlbumTracks(a.BrowseID)
@@ -279,33 +218,20 @@ func downloadAlbumCmd(a ytmusic.Album, parentDir string) tea.Cmd {
 	}
 }
 
-// ─── URL prefetch (background cache) ─────────────────────────────────
-
-// prefetchURLCmd resolves a YouTube URL for the given track in the
-// background and sends a URLPrefetchedMsg so the result is cached.
-// Unlike resolveURLCmd this never triggers playback — the resolved URL
-// just populates the cache for instant play when the track is reached.
 func prefetchURLCmd(trackID, artist, title string) tea.Cmd {
 	return func() (msg tea.Msg) {
 		defer func() {
 			if r := recover(); r != nil {
-				// Silent — a failed prefetch just means the track
-				// will be resolved on demand when it's played.
 			}
 		}()
 		url, err := ytresolve.ResolveURL(artist, title)
 		if err != nil || url == "" {
-			return nil // silent — no cache entry, will resolve on demand
+			return nil
 		}
 		return URLPrefetchedMsg{TrackID: trackID, URL: url}
 	}
 }
 
-// ─── Update check ─────────────────────────────────────────────────────────
-
-// checkUpdateCmd fetches the latest release tag (update.Latest).
-// Returns nil (no message) on any failure so the handler is never
-// called — zero UX impact when offline.
 func checkUpdateCmd(currentVersion string) tea.Cmd {
 	return func() tea.Msg {
 		if currentVersion == "dev" || currentVersion == "" {
@@ -319,14 +245,8 @@ func checkUpdateCmd(currentVersion string) tea.Cmd {
 	}
 }
 
-// ─── Random quote fetch ─────────────────────────────────────────────
-
-// quoteClient fetches idle quotes; bounded so a slow API can't pile up
-// hung goroutines behind the 30s rotation.
 var quoteClient = &http.Client{Timeout: 10 * time.Second}
 
-// fetchQuoteCmd fetches a random quote from dummyjson.
-// On failure it returns nil so the fallback quote stays displayed.
 func fetchQuoteCmd(seq int) tea.Cmd {
 	return func() tea.Msg {
 		resp, err := quoteClient.Get("https://dummyjson.com/quotes/random")
@@ -348,11 +268,6 @@ func fetchQuoteCmd(seq int) tea.Cmd {
 	}
 }
 
-// ─── Library scan ───────────────────────────────────────────────────────
-
-// scanLibraryCmd scans the downloads directory for existing audio files.
-// Durations are served from the SQLite cache; only new or changed files
-// hit ffprobe, and the fresh results are persisted for the next run.
 func scanLibraryCmd(downloads string, extra []string, database *db.DB) tea.Cmd {
 	return func() tea.Msg {
 		var cache library.DurationCache
@@ -363,19 +278,15 @@ func scanLibraryCmd(downloads string, extra []string, database *db.DB) tea.Cmd {
 		}
 		tracks, updates, err := library.Scan(downloads, extra, cache)
 		if err != nil {
-			// Non-fatal — just return empty library
 			return LibraryScanMsg{Tracks: []queue.Track{}}
 		}
 		if database != nil && len(updates) > 0 {
-			_ = database.SaveLibraryCache(updates) // best-effort
+			_ = database.SaveLibraryCache(updates)
 		}
 		return LibraryScanMsg{Tracks: tracks}
 	}
 }
 
-// ─── Player commands ────────────────────────────────────────────────────
-
-// positionCmd reads one position update from the mpv IPC poller.
 func positionCmd(p *player.Player) tea.Cmd {
 	return func() (msg tea.Msg) {
 		defer func() { recover() }()
@@ -387,7 +298,6 @@ func positionCmd(p *player.Player) tea.Cmd {
 	}
 }
 
-// endedCmd waits for mpv to finish playing the current track.
 func endedCmd(p *player.Player) tea.Cmd {
 	return func() (msg tea.Msg) {
 		defer func() { recover() }()
@@ -395,11 +305,6 @@ func endedCmd(p *player.Player) tea.Cmd {
 	}
 }
 
-// ─── MPRIS ──────────────────────────────────────────────────────────────
-
-// mprisInitCmd starts the MPRIS D-Bus service in the background so
-// media keys and desktop widgets can control playback. On systems
-// without a session bus this silently does nothing.
 func mprisInitCmd() tea.Cmd {
 	return func() tea.Msg {
 		svc, err := mpris.Start()
@@ -410,8 +315,6 @@ func mprisInitCmd() tea.Cmd {
 	}
 }
 
-// listenMprisCmd waits for one external control request and forwards
-// it into the update loop. Re-armed by the MprisCmdMsg handler.
 func listenMprisCmd(svc *mpris.Service) tea.Cmd {
 	return func() (msg tea.Msg) {
 		defer func() { recover() }()
@@ -423,10 +326,6 @@ func listenMprisCmd(svc *mpris.Service) tea.Cmd {
 	}
 }
 
-// ─── Visualizer ─────────────────────────────────────────────────────
-
-// vizFrameCmd waits for one spectrum frame. Re-armed by its handler so
-// frames keep flowing while the visualizer is on.
 func vizFrameCmd(v *visualizer.Visualizer) tea.Cmd {
 	if v == nil {
 		return nil
@@ -441,9 +340,6 @@ func vizFrameCmd(v *visualizer.Visualizer) tea.Cmd {
 	}
 }
 
-// ─── Cover art ──────────────────────────────────────────────────────
-
-// loadAlbumArtCmd fetches the open album's cover for the browse strip.
 func loadAlbumArtCmd(url string, seq int) tea.Cmd {
 	if url == "" {
 		return nil
@@ -454,8 +350,6 @@ func loadAlbumArtCmd(url string, seq int) tea.Cmd {
 	}
 }
 
-// loadCoverCmd fetches and decodes one track's album art. Results are
-// cached in the coverart package, so re-showing a cover is instant.
 func loadCoverCmd(url string) tea.Cmd {
 	return func() tea.Msg {
 		img, err := coverart.Load(url)
@@ -463,12 +357,6 @@ func loadCoverCmd(url string) tea.Cmd {
 	}
 }
 
-// ─── Lyrics ─────────────────────────────────────────────────────────
-
-// fetchLyricsCmd fetches lyrics for t: the SQLite cache first, then
-// LRCLIB (synced) with an InnerTube plain-text fallback. Definitive
-// misses are cached as "" so replays don't refetch; transient errors
-// are never cached.
 func fetchLyricsCmd(t queue.Track, seq int, database *db.DB) tea.Cmd {
 	return func() tea.Msg {
 		if database != nil && t.ID != "" {
@@ -479,19 +367,17 @@ func fetchLyricsCmd(t queue.Track, seq int, database *db.DB) tea.Cmd {
 		l, err := lyrics.Fetch(t.ID, t.Title, t.Artist, t.DurationSec)
 		if err != nil {
 			if errors.Is(err, lyrics.ErrNotFound) && database != nil && t.ID != "" {
-				_ = database.SaveCachedLyrics(t.ID, "", false) // known miss
+				_ = database.SaveCachedLyrics(t.ID, "", false)
 			}
 			return LyricsLoadedMsg{TrackID: t.ID, Error: err, Seq: seq}
 		}
 		if database != nil && t.ID != "" {
-			_ = database.SaveCachedLyrics(t.ID, l.Raw, l.Synced) // best-effort
+			_ = database.SaveCachedLyrics(t.ID, l.Raw, l.Synced)
 		}
 		return LyricsLoadedMsg{TrackID: t.ID, Lyrics: l, Seq: seq}
 	}
 }
 
-// lyricsMsgFromCache rebuilds a LyricsLoadedMsg from cached text: an
-// empty text is a recorded miss, not an error.
 func lyricsMsgFromCache(trackID, text string, synced bool, seq int) LyricsLoadedMsg {
 	if text == "" {
 		return LyricsLoadedMsg{TrackID: trackID, Seq: seq}
@@ -499,29 +385,18 @@ func lyricsMsgFromCache(trackID, text string, synced bool, seq int) LyricsLoaded
 	return LyricsLoadedMsg{TrackID: trackID, Lyrics: lyrics.FromText(text, synced), Seq: seq}
 }
 
-// ─── Tick commands ──────────────────────────────────────────────────────
-
-// tickCmd returns a command that fires every 500ms for progress animation.
 func tickCmd() tea.Cmd {
 	return tea.Tick(progressTickInterval, func(_ time.Time) tea.Msg {
 		return tickMsg{}
 	})
 }
 
-// playerTickCmd fires every 50ms while a track is playing, so the
-// progress bar can glide instead of jumping between coarse IPC
-// position updates. The returned tea.Cmd re-arms itself from within
-// Update when the player is still in the playing state.
 func playerTickCmd() tea.Cmd {
 	return tea.Tick(playerTickInterval, func(_ time.Time) tea.Msg {
 		return playerTickMsg{}
 	})
 }
 
-// loadLyricsCmd starts a lyrics fetch for t unless lyrics for that
-// exact track are already loaded or in flight, or the lyrics view is
-// off (no work for a panel that is never shown). Returns nil when
-// there is nothing to do.
 func (m *Model) loadLyricsCmd(t queue.Track) tea.Cmd {
 	if !m.lyricsOn {
 		return nil
@@ -540,9 +415,6 @@ func (m *Model) loadLyricsCmd(t queue.Track) tea.Cmd {
 	return fetchLyricsCmd(t, m.lyricsSeq, m.db)
 }
 
-// ─── Settings ───────────────────────────────────────────────────────────
-
-// saveSettingsCmd persists settings to the database in a goroutine.
 func saveSettingsCmd(database *db.DB, s *settings.Settings) tea.Cmd {
 	return func() tea.Msg {
 		if database == nil {
@@ -555,11 +427,6 @@ func saveSettingsCmd(database *db.DB, s *settings.Settings) tea.Cmd {
 	}
 }
 
-// ─── Database ──────────────────────────────────────────────────────────
-
-// initQueueFavoritesCmd loads queue + favorites from the already-open
-// database. The DB is opened synchronously in InitialModel so that
-// settings are available immediately — see model.go.
 func initQueueFavoritesCmd(database *db.DB) tea.Cmd {
 	return func() tea.Msg {
 		if database == nil {
@@ -573,7 +440,6 @@ func initQueueFavoritesCmd(database *db.DB) tea.Cmd {
 		if err != nil {
 			return DbReadyMsg{Error: err}
 		}
-		// A failure here costs only the Artists and Albums tabs.
 		artists, _ := database.LoadSaved("artist")
 		albums, _ := database.LoadSaved("album")
 		return DbReadyMsg{
@@ -588,7 +454,6 @@ func initQueueFavoritesCmd(database *db.DB) tea.Cmd {
 	}
 }
 
-// recordPlayCmd records a play history entry in the background.
 func recordPlayCmd(database *db.DB, t queue.Track) tea.Cmd {
 	return func() (msg tea.Msg) {
 		defer func() { recover() }()
@@ -602,10 +467,6 @@ func recordPlayCmd(database *db.DB, t queue.Track) tea.Cmd {
 	}
 }
 
-// ─── Queue persistence ─────────────────────────────────────────────────
-
-// saveQueueCmd persists the current queue to the database in a goroutine.
-// Returns nil on success (silent saves — only errors produce a message).
 func saveQueueCmd(database *db.DB, q *queue.Queue) tea.Cmd {
 	return func() (msg tea.Msg) {
 		defer func() { recover() }()
@@ -614,16 +475,12 @@ func saveQueueCmd(database *db.DB, q *queue.Queue) tea.Cmd {
 		}
 		tracks := q.Tracks()
 		if err := database.SaveQueue(tracks, q.CurrentIndex(), q.IsShuffle(), q.IsRepeat(), q.IsRepeatAll()); err != nil {
-			return nil // silent — queue is still in memory
+			return nil
 		}
 		return nil
 	}
 }
 
-// ─── Favorites persistence ─────────────────────────────────────────────
-
-// saveFavoritesCmd persists the favorites list to the database in a goroutine.
-// Returns nil on success (silent saves).
 func saveFavoritesCmd(database *db.DB, favorites []queue.Track) tea.Cmd {
 	return func() (msg tea.Msg) {
 		defer func() { recover() }()
@@ -631,16 +488,12 @@ func saveFavoritesCmd(database *db.DB, favorites []queue.Track) tea.Cmd {
 			return nil
 		}
 		if err := database.SaveFavorites(favorites); err != nil {
-			return nil // silent — favorites still in memory
+			return nil
 		}
 		return nil
 	}
 }
 
-// ─── Downloader ─────────────────────────────────────────────────────────
-
-// downloadCmd returns a command that reads one progress event from the
-// downloader channel and forwards it as a DownloadProgressMsg.
 func downloadCmd(d *downloader.Downloader) tea.Cmd {
 	return func() (msg tea.Msg) {
 		defer func() { recover() }()
@@ -661,13 +514,8 @@ func downloadCmd(d *downloader.Downloader) tea.Cmd {
 	}
 }
 
-// resolveURLCmd runs ytresolve.ResolveURL in a goroutine and sends the
-// result back as an URLResolvedMsg. The caller must set m.pendingResolve
-// before calling this.
 func resolveURLCmd(artist, title string, pr *pendingDownloadResolve) tea.Cmd {
 	return func() (msg tea.Msg) {
-		// Recover from any panic in yt-dlp / ytresolve so the TUI
-		// doesn't crash — the caller sees a friendly error instead.
 		defer func() {
 			if r := recover(); r != nil {
 				msg = URLResolvedMsg{
@@ -693,8 +541,6 @@ func resolveURLCmd(artist, title string, pr *pendingDownloadResolve) tea.Cmd {
 	}
 }
 
-// runUpdateCmd runs the install script via tea.ExecProcess so the user sees
-// curl's progress bar and install output in real time.
 func runUpdateCmd() tea.Cmd {
 	install := exec.Command("bash", "-c", "curl -fsSL https://anas1412.github.io/ytmgo/install.sh | bash")
 	return tea.ExecProcess(install, func(err error) tea.Msg {

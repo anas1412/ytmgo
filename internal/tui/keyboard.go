@@ -13,12 +13,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// handleKey processes all tea.KeyMsg events. Extracted from Update so each
-// message-handler family lives in its own focused file.
 func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	// ── Search-input focus: route letters/numbers to textinput ──
-	// Checked *before* global keys so typing "o", "R", "1" etc. in
-	// the search box works instead of triggering page/action shortcuts.
 	if m.searchFocused {
 		switch msg.String() {
 		case "esc":
@@ -30,40 +25,31 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.searchFocused = false
 			m.searchInput.Blur()
 			m.activePanel = PanelSearch
-			// On an artist page the box is a filter over that page, not
-			// a query. Enter moves focus to the list it narrowed;
-			// running a search here would replace the artist's songs
-			// with results while their page was still open.
 			if m.openArtist != nil && m.openAlbum == nil {
 				return m, nil
 			}
 			query := m.searchInput.Value()
 			if m.activePage == PageLibrary {
-				// On Library page, Enter just exits the search field (filtering already happened live)
 				return m, nil
 			}
 			if query != "" {
-				m.recsSeq++ // invalidate any pending recommendations
+				m.recsSeq++
 				m.showingRecommendations = false
 				m.isSearching = true
 				m.err = nil
 				m.resetStreamCursor()
 				m.results = nil
-				// A pasted playlist link fills the same panel as a
-				// search; anything else is a search.
 				if ref, ok := search.ParsePlaylist(query); ok {
 					m.setStatus("Fetching playlist…")
 					return m, playlistCmd(ref)
 				}
 				return m, searchCmd(query, m.settings.SearchLimit)
 			}
-			// Empty query submitted — bring the recommendations back.
 			if !m.showingRecommendations {
 				return m, m.showRecommendations()
 			}
 			return m, nil
 		case "tab":
-			// Tab → move to search results list
 			m.searchFocused = false
 			m.searchInput.Blur()
 			m.activePanel = PanelSearch
@@ -71,13 +57,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		var cmd tea.Cmd
 		m.searchInput, cmd = m.searchInput.Update(msg)
-		// When typing in library mode, clamp cursor to filtered results
 		if m.activePage == PageLibrary {
 			m.clampLibraryOffset()
 		}
-		// On an artist page the box filters what is on screen, live.
-		// The list shrinks as you type, so the cursor has to come back
-		// inside it or the view scrolls to a row that no longer exists.
 		if m.openArtist != nil && m.openAlbum == nil {
 			if n := m.streamListLen(); m.searchCursor >= n {
 				m.searchCursor = max(0, n-1)
@@ -85,16 +67,12 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.clampSearchOffset()
 			return m, cmd
 		}
-		// Clearing the search box on the Stream page brings the
-		// recommendations back without waiting for Enter.
 		if m.activePage == PageStream && !m.showingRecommendations && m.searchInput.Value() == "" {
 			return m, tea.Batch(cmd, m.showRecommendations())
 		}
 		return m, cmd
 	}
 
-	// ── Settings string editing: route letters/numbers to textinput ──
-	// Checked before global keys so typing "o" in a path field works.
 	if m.pickingFolder {
 		return m.handlePickerKey(msg)
 	}
@@ -109,7 +87,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.settingsEditInput.Blur()
 			return m, nil
 		case "enter":
-			// Handled in the Enter case below — let it fall through
 		default:
 			var cmd tea.Cmd
 			m.settingsEditInput, cmd = m.settingsEditInput.Update(msg)
@@ -117,16 +94,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	// ── Global keys (only fire when no text input is focused) ──
 	if handled, cmd := m.handleGlobalKey(msg); handled {
 		return m, cmd
 	}
 
-	// When confirming a destructive action, route the key press.
-	// All confirmations follow the same pattern: Enter to confirm,
-	// Esc to cancel. Page-nav keys (1/2/3) cancel the confirmation
-	// and fall through to their usual page-switch handler. Every
-	// other key is ignored so the prompt stays visible.
 	if m.isConfirming() {
 		key := msg.String()
 		confirmed := key == "enter"
@@ -143,13 +114,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case key == "1" || key == "2" || key == "3":
 			m.clearConfirm()
-			// fall through — let the global page-nav handler run
 		default:
-			return m, nil // keep prompt visible
+			return m, nil
 		}
 	}
 
-	// ── Global keybindings ───────────────────────────────
 	switch msg.String() {
 	case "ctrl+c":
 		m.quitting = true
@@ -171,10 +140,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "tab":
 		switch m.activePage {
 		case PageSettings:
-			// Tab does nothing on settings — arrows navigate the list.
 			return m, nil
 		case PageFavorites, PageLibrary, PageHistory, PagePlaylists:
-			// Favorites/Library/History/Playlists page: search input ↔ list
 			if m.searchFocused {
 				m.searchFocused = false
 				m.searchInput.Blur()
@@ -186,8 +153,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.searchFocused = true
 				m.searchInput.Focus()
 			}
-		default: // PageStream
-			// 3-state cycle: search input → search results → queue → search input
+		default:
 			if m.searchFocused {
 				m.searchFocused = false
 				m.searchInput.Blur()
@@ -207,41 +173,27 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.closePlaylist()
 			return m, nil
 		}
-		// A fetch still in flight: esc cancels it and stays where the
-		// user was, rather than letting the page open a second later
-		// behind a mind already changed.
 		if m.activePage == PageStream && (m.isLoadingArtist || m.isLoadingAlbum) {
 			cmd := m.cancelBrowseLoad()
 			m.setStatus("Cancelled")
 			return m, cmd
 		}
-		// An album opened from an artist page steps back to the artist,
-		// not out of it — so the artist is only left once nothing is
-		// stacked on top.
 		if m.activePage == PageStream && m.openArtist != nil && m.openAlbum == nil && !m.isLoadingAlbum {
 			m.leaveArtistView()
 			m.albumTracks = nil
 			m.albums = nil
 			m.albumMode = false
-			// The box held a filter over the artist's page. Leaving it
-			// behind would put a query in the box that matches nothing
-			// on the screen it returns to.
 			m.searchInput.SetValue("")
 			m.restoreBrowseRestore()
 			m.setStatus("Back to results")
 			return m, m.refreshCoverCmd()
 		}
-		// Inside an album: step back to the album list. The preview's
-		// cover override leaves with it, restoring the playing art.
 		if m.activePage == PageStream && (m.openAlbum != nil || m.isLoadingAlbum || m.albumCoverURL != "") {
 			coverCmd := m.leaveAlbumView()
-			// An album opened from an artist steps back to that artist,
-			// not out of it. leaveAlbumView has just cleared the strip's
-			// art, so the artist's photo is fetched again.
 			if m.openArtist != nil {
 				m.artistShowsAlbums = true
 				m.albumMode = true
-				m.resetStreamCursor() // the artist's releases start at the top
+				m.resetStreamCursor()
 				m.setStatus(fmt.Sprintf("%s — %d releases", m.openArtist.Name, len(m.openArtist.Albums)))
 				if m.artistArtURL != "" {
 					m.albumSeq++
@@ -250,22 +202,18 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				}
 				return m, coverCmd
 			}
-			m.restoreBrowseRestore() // back to the results row the album was opened from
+			m.restoreBrowseRestore()
 			m.setStatus("Albums")
 			return m, coverCmd
 		}
 		if m.activePage == PageSettings && m.settingsEditField {
-			// Cancel inline editing on Settings page
 			m.settingsEditField = false
 			m.settingsEditInput.Blur()
 			return m, nil
 		}
-		// Otherwise Esc does nothing outside edit mode.
 		return m, nil
 
 	case "backspace":
-		// Settings rows that hold a list — Library Folders — drop their
-		// last entry. Everywhere else backspace means nothing.
 		if m.activePage == PageSettings && !m.settingsEditField &&
 			m.settingsCursor >= 0 && m.settingsCursor < len(settingDefs) {
 			if rm := settingDefs[m.settingsCursor].remove; rm != nil {
@@ -274,9 +222,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
-	// ── Panel navigation ─────────────────────────────────
 	case "up", "k":
-		// Settings page: navigate settings list
 		if m.activePage == PageSettings && !m.settingsEditField {
 			if m.settingsCursor > 0 {
 				m.settingsCursor--
@@ -284,7 +230,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
-		// Panel navigation
 		switch m.activePanel {
 		case PanelSearch:
 			switch m.activePage {
@@ -322,7 +267,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case "down", "j":
-		// Settings page: navigate settings list
 		if m.activePage == PageSettings && !m.settingsEditField {
 			if m.settingsCursor < len(settingDefs)-1 {
 				m.settingsCursor++
@@ -330,7 +274,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
-		// Panel navigation
 		switch m.activePanel {
 		case PanelSearch:
 			switch m.activePage {
@@ -371,12 +314,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case "enter":
-		// ── Settings page: toggle/edit setting (see settingDefs) ──
 		if m.activePage == PageSettings {
 			return m.activateSettingsItem()
 		}
 
-		// ── Other pages: activate the focused item (see actions.go) ──
 		return m, m.activateSelection()
 
 	case " ":
@@ -389,15 +330,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, m.prevTrack()
 
 	case "A":
-		// On an artist page, switch between their songs and their
-		// releases. Anywhere else, open the artist of the highlighted
-		// track — which is how you get onto an artist page in the first
-		// place. One key for "who made this, and what else".
-		//
-		// Only when the cursor is in that list, though: with the focus
-		// in the queue the highlighted queue track is what the user is
-		// pointing at, so A opens its artist rather than flipping the
-		// page beside it.
 		if m.browsingHere() && m.openArtist != nil && m.openAlbum == nil {
 			m.artistShowsAlbums = !m.artistShowsAlbums
 			m.albumMode = m.artistShowsAlbums
@@ -411,20 +343,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.openArtistOfSelected()
 	case "a":
-		// The album key, doing the one album thing available where the
-		// user is standing: inside an album, queue the whole thing;
-		// anywhere else, open the album the highlighted song came from
-		// — including an artist's own top songs, so a song on their
-		// page opens straight into the release it came from.
-		//
-		// Lowercase is the album, uppercase is the artist. This used to
-		// be i to open, a to queue and A for the artist: three keys
-		// with no relation to each other, and the two that looked like
-		// a pair were the two that were not.
-		//
-		// Queue-all needs the cursor to be in the tracklist, for the
-		// same reason A does: with the focus in the queue, the subject
-		// is the highlighted queue track, not the album beside it.
 		if m.browsingHere() && m.openAlbum != nil && len(m.albumTracks) > 0 {
 			cmd := m.queueAll(m.albumTracks)
 			m.setStatus(fmt.Sprintf("Queued %d tracks from %s", len(m.albumTracks), m.openAlbum.Title))
@@ -433,13 +351,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, m.openAlbumOfSelected()
 
 	case "e":
-		// Enqueue the whole list on screen. A pasted playlist is the
-		// reason it exists — adding a hundred tracks one Enter at a time
-		// is not adding a playlist — but it reads the same on a search
-		// or an artist's songs, so it is not special-cased to playlists.
-		//
-		// Like a and A it needs the cursor in the list: with the focus
-		// in the queue, the subject is the queue, not the list beside it.
 		if m.activePage == PagePlaylists && m.plOpen != nil && m.activePanel == PanelSearch {
 			if len(m.plOpen.Tracks) == 0 {
 				return m, nil
@@ -454,7 +365,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.streamShowsTracks() {
 			list = m.streamTracks()
 		} else if m.albumMode {
-			// The list on screen is releases, not tracks.
 			m.setStatus("Open an album to queue its tracks")
 			return m, nil
 		}
@@ -467,10 +377,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 
 	case "X":
-		// Download the whole list on screen — the uppercase counterpart
-		// to x (download one). Same contexts as e: a pasted playlist, a
-		// search, or an artist's songs. Each track goes into the
-		// download folder.
 		if m.activePage == PagePlaylists && m.plOpen != nil && m.activePanel == PanelSearch {
 			if len(m.plOpen.Tracks) == 0 {
 				return m, nil
@@ -484,7 +390,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.streamShowsTracks() {
 			list = m.streamTracks()
 		} else if m.albumMode {
-			// The list on screen is releases, not tracks.
 			m.setStatus("Open an album to download its tracks")
 			return m, nil
 		}
@@ -499,8 +404,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, m.downloadAll(ts)
 
 	case "v":
-		// The visualizer: the spectrum beneath the results, on every
-		// page that has a results list.
 		if m.activePage == PageSettings {
 			m.setStatus("The visualizer is not shown on the settings page")
 			return m, nil
@@ -509,10 +412,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.setStatus("Terminal too short for the visualizer — make the window taller")
 			return m, nil
 		}
-		// Only the flag is flipped here. Starting and stopping the
-		// spectrum, and the cover's kitty escapes, are reconciled from
-		// the visibility change in Update, which also covers the panel
-		// going off screen because the page changed.
 		m.npOn = !m.npOn
 		m.settings.VisualizerOn = m.npOn
 		save := saveSettingsCmd(m.db, m.settings)
@@ -522,12 +421,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, tea.Batch(save, m.refreshCoverCmd())
 		}
 		m.setStatus("Visualizer off")
-		// The spectrum was clocking redraws; restart the ticker.
 		return m, tea.Batch(save, m.resumePlayerTick())
 
 	case "y":
-		// Lyrics live under the queue in the right column, independent
-		// of the now-playing panel on the left.
 		if m.activePage == PageSettings {
 			m.setStatus("The lyrics pane is not shown on the settings page")
 			return m, nil
@@ -550,14 +446,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, tea.Batch(save, cmd)
 			}
 		}
-		// Nothing playing, so there are no lyrics to fetch — but the
-		// toggle still has to be written, or turning the pane on with an
-		// empty queue is forgotten by the next launch.
 		return m, save
 
 	case "z":
-		// Show or hide the inline [key] hints. The footer always keeps
-		// its set — including this key — so the way back never hides.
 		m.settings.ShowHints = !m.settings.ShowHints
 		if m.settings.ShowHints {
 			m.setStatus("Key hints shown")
@@ -583,7 +474,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case "L":
-		// L now behaves the same as "3" (always go to Library, consistent behavior)
 		if m.activePage != PageLibrary {
 			m.switchPage(PageLibrary)
 			msg := fmt.Sprintf("Library: %d tracks  (type to filter)", len(m.library))
@@ -595,7 +485,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case "f":
-		// Toggle favorite on the highlighted track.
 		switch {
 		case m.activePage == PageFavorites && m.activePanel == PanelSearch:
 			if m.favTab == favSongs && len(m.favorites) > 0 && m.favCursor >= 0 && m.favCursor < len(m.favorites) {
@@ -610,9 +499,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			t := m.queue.Tracks()[m.selectedQueueIndex()]
 			return m, m.toggleFavorite(t)
 		default:
-			// Stream page: search results, recommendations, or an open
-			// album's tracks — whichever list owns the cursor. (The bare
-			// album list shows albums, which are not favoritable.)
 			if m.activePage != PageSettings && m.activePanel == PanelSearch {
 				list := m.results
 				if m.streamShowsTracks() {
@@ -635,28 +521,20 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case "+", "=":
-		// Settings page: adjust number settings (see settingDefs)
 		if m.activePage == PageSettings && !m.settingsEditField {
 			return m, m.adjustSetting(+1)
 		}
-		// Global: volume up
 		return m, m.changeVolume(+5)
 
 	case "-", "_":
-		// Settings page: adjust number settings (see settingDefs)
 		if m.activePage == PageSettings && !m.settingsEditField {
 			return m, m.adjustSetting(-1)
 		}
-		// Global: volume down
 		return m, m.changeVolume(-5)
 
 	case "x":
-		// Download a track for offline use.
-		// Works from either the search results panel (download the highlighted result)
-		// or the queue panel (download the highlighted queue track).
 		switch {
 		case m.activePage == PageStream && m.activePanel == PanelSearch:
-			// Album list: x grabs the whole album into its own folder.
 			if m.openAlbum == nil && m.albumMode {
 				albums := m.streamAlbums()
 				if len(albums) == 0 || m.searchCursor < 0 || m.searchCursor >= len(albums) {
@@ -666,7 +544,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.setStatus("Fetching " + a.Title + "…")
 				return m, downloadAlbumCmd(a, m.downloadDir())
 			}
-			// Inside an album, x downloads the highlighted track only.
 			list := m.results
 			if m.streamShowsTracks() {
 				list = m.streamTracks()
@@ -681,16 +558,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.setStatus("Already in download queue: " + t.Title)
 				return m, nil
 			}
-			// IsDownloaded checks the actual filesystem using the
-			// current download format (m4a/mp3), so switching format
-			// in Settings correctly allows re-downloading in the new
-			// format. The old t.Downloaded guard from resolveTrack
-			// was format-agnostic and blocked re-downloads — removed.
 			if m.downloader.IsDownloaded(t.ID, t.Title, r.Uploader, m.downloadDir()) {
 				m.setStatus("Already downloaded: " + t.Title)
 				return m, nil
 			}
-			// Resolve YouTube URL only when we know we need to download.
 			if t.URL == "" {
 				m.pendingResolve = &pendingDownloadResolve{
 					TrackID:  t.ID,
@@ -703,15 +574,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, resolveURLCmd(t.Artist, t.Title, m.pendingResolve)
 			}
 			m.downloader.Enqueue(t.ID, t.Title, r.Uploader, t.URL, m.downloadDir(), r.CoverURL)
-			m.switchPage(PageDownloads) // show the job it just started
+			m.switchPage(PageDownloads)
 			m.setStatus("Download queued: " + t.Title)
 			return m, downloadCmd(m.downloader)
 
-		// Any page but Settings: the queue panel is drawn on all of them
-		// and its rows are selectable on all of them, so x has to work
-		// on all of them. It used to also require the stream page, which
-		// made the key silently dead on Favs, Library, History and
-		// Downloads while the row sat there highlighted.
 		case m.activePage != PageSettings && m.activePanel == PanelQueue && m.queue.Len() > 0:
 			if m.selectedQueueIndex() < 0 {
 				return m, nil
@@ -726,7 +592,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.setStatus("Already downloaded: " + t.Title)
 				return m, nil
 			}
-			// Resolve YouTube URL only when we know we need to download.
 			if t.URL == "" {
 				m.pendingResolve = &pendingDownloadResolve{
 					TrackID:  t.ID,
@@ -739,7 +604,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, resolveURLCmd(t.Artist, t.Title, m.pendingResolve)
 			}
 			m.downloader.Enqueue(t.ID, t.Title, t.Artist, t.URL, m.downloadDir(), t.CoverURL)
-			m.switchPage(PageDownloads) // show the job it just started
+			m.switchPage(PageDownloads)
 			m.setStatus("Download queued: " + t.Title)
 			return m, downloadCmd(m.downloader)
 
@@ -757,7 +622,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.setStatus("Already downloaded: " + t.Title)
 				return m, nil
 			}
-			// Resolve YouTube URL only when we know we need to download.
 			if t.URL == "" {
 				m.pendingResolve = &pendingDownloadResolve{
 					TrackID:  t.ID,
@@ -770,7 +634,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, resolveURLCmd(t.Artist, t.Title, m.pendingResolve)
 			}
 			m.downloader.Enqueue(t.ID, t.Title, t.Artist, t.URL, m.downloadDir(), t.CoverURL)
-			m.switchPage(PageDownloads) // show the job it just started
+			m.switchPage(PageDownloads)
 			m.setStatus("Download queued: " + t.Title)
 			return m, downloadCmd(m.downloader)
 
@@ -788,11 +652,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.setStatus("Already downloaded: " + e.Title)
 				return m, nil
 			}
-			// New-style entries store a videoId, so the watch URL is
-			// known without a resolve; legacy entries still resolve.
 			if t := historyEntryTrack(e); t.URL != "" {
 				m.downloader.Enqueue(t.ID, t.Title, t.Artist, t.URL, m.downloadDir(), t.CoverURL)
-				m.switchPage(PageDownloads) // show the job it just started
+				m.switchPage(PageDownloads)
 				m.setStatus("Download queued: " + t.Title)
 				return m, downloadCmd(m.downloader)
 			}
@@ -840,7 +702,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
-		// Library page: delete a downloaded track from disk (requires confirmation)
 		if m.activePage == PageLibrary && m.activePanel == PanelSearch && !m.searchFocused {
 			tracks := m.filteredLibrary()
 			if m.libraryCursor >= 0 && m.libraryCursor < len(tracks) {
@@ -868,7 +729,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case "U":
 		if m.updateAvailable != "" && m.updateAvailable != "latest" {
-			// Update already known — start confirmation immediately
 			action := lipgloss.NewStyle().Foreground(colorText).Bold(true).Render("Update to")
 			verStr := lipgloss.NewStyle().Foreground(colorAccent2).Bold(true).Render(m.updateAvailable + "?")
 			m.startConfirm(confirmUpdate, m.updateAvailable)
@@ -892,7 +752,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case "u":
-		// The track's YouTube Music link, for sharing it somewhere else.
 		return m, m.copyLinkAction()
 
 	case "m":
@@ -910,10 +769,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "r":
 		return m, m.cycleRepeatAction()
 
-	// ctrl+↑/↓ reorder what comes next, in play order: a song stays
-	// among the songs to come, never moving over the one playing. Under
-	// shuffle the list is the shuffled order, which a move in the queue
-	// would not change, so it does nothing there.
 	case "b":
 		return m, m.toggleSavedAction()
 
@@ -951,27 +806,19 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// handleGlobalKey dispatches the key against the keymap's global
-// bindings (page switch, refresh recs, open download dir). If a
-// binding matches, its action runs and handled=true is returned.
-// Called first by Update so a focused text input cannot swallow
-// these keys.
 func (m *Model) handleGlobalKey(msg tea.KeyMsg) (handled bool, cmd tea.Cmd) {
 	for _, b := range Keys.Globals() {
 		if !key.Matches(msg, b) {
 			continue
 		}
-		// Matched a global — run the action. The case label and the
-		// binding must agree; if a key is renamed in keys.go, update
-		// both places.
 		switch msg.String() {
-		case "1": // Keys.PageStream
+		case "1":
 			if m.activePage != PageStream {
 				m.switchPage(PageStream)
 				m.setStatus("")
 			}
 			return true, nil
-		case "2": // Keys.PageFavorites
+		case "2":
 			if m.activePage != PageFavorites {
 				m.switchPage(PageFavorites)
 				count := len(m.favorites)
@@ -981,11 +828,10 @@ func (m *Model) handleGlobalKey(msg tea.KeyMsg) (handled bool, cmd tea.Cmd) {
 				}
 				m.setStatus(statusMsg)
 			} else {
-				// Already here: 2 again steps Songs → Artists → Albums.
 				m.switchFavTab(1)
 			}
 			return true, nil
-		case "3": // Keys.PageLibrary
+		case "3":
 			if m.activePage != PageLibrary {
 				m.switchPage(PageLibrary)
 				statusMsg := fmt.Sprintf("Library: %d tracks  (type to filter)", len(m.library))
@@ -995,14 +841,14 @@ func (m *Model) handleGlobalKey(msg tea.KeyMsg) (handled bool, cmd tea.Cmd) {
 				m.setStatus(statusMsg)
 			}
 			return true, nil
-		case "4": // Keys.PageHistory
+		case "4":
 			if m.activePage != PageHistory {
 				m.switchPage(PageHistory)
 				m.setStatus("")
 			}
 			m.loadPlayHistory()
 			return true, nil
-		case "5": // Keys.PageDownloads
+		case "5":
 			if m.activePage != PageDownloads {
 				m.switchPage(PageDownloads)
 				n := 0
@@ -1016,19 +862,19 @@ func (m *Model) handleGlobalKey(msg tea.KeyMsg) (handled bool, cmd tea.Cmd) {
 				}
 			}
 			return true, nil
-		case "6": // Keys.PagePlaylists
+		case "6":
 			if m.activePage != PagePlaylists {
 				m.switchPage(PagePlaylists)
 				m.setStatus("")
 			}
 			return true, nil
-		case "7": // Keys.PageSettings
+		case "7":
 			if m.activePage != PageSettings {
 				m.switchPage(PageSettings)
 				m.setStatus("")
 			}
 			return true, nil
-		case "R": // Keys.Recs
+		case "R":
 			if m.activePage != PageStream {
 				m.switchPage(PageStream)
 			}
@@ -1039,7 +885,7 @@ func (m *Model) handleGlobalKey(msg tea.KeyMsg) (handled bool, cmd tea.Cmd) {
 			m.searchOffset = 0
 			m.setStatus("Loading recommendations…")
 			return true, fetchRecommendationsCmd(m.recsSeq, m.settings.SearchLimit, m.db)
-		case "o": // Keys.Open
+		case "o":
 			path := m.downloadDir()
 			if err := openInOS(path); err != nil {
 				m.setStatus("Failed to open: " + err.Error())
@@ -1048,17 +894,11 @@ func (m *Model) handleGlobalKey(msg tea.KeyMsg) (handled bool, cmd tea.Cmd) {
 			}
 			return true, nil
 		}
-		// Matched a global we don't have an action for here.
 		return true, nil
 	}
 	return false, nil
 }
 
-// toggleFavorite adds or removes a track from the favorites list.
-// loadPlayHistory loads play history from the database synchronously.
-// Must be called after switchPage(PageHistory) since switchPage sets
-// historyLoaded = false. This is used by both keyboard "4" and mouse
-// click on the History tab.
 func (m *Model) loadPlayHistory() {
 	if m.db == nil {
 		m.historyLoaded = true
@@ -1073,10 +913,8 @@ func (m *Model) loadPlayHistory() {
 	m.historyLoaded = true
 }
 
-// Returns a saveFavoritesCmd so the caller can batch it.
 func (m *Model) toggleFavorite(t queue.Track) tea.Cmd {
 	if m.favoriteSet[t.ID] {
-		// Remove
 		delete(m.favoriteSet, t.ID)
 		for i, ft := range m.favorites {
 			if ft.ID == t.ID {
@@ -1086,7 +924,6 @@ func (m *Model) toggleFavorite(t queue.Track) tea.Cmd {
 		}
 		m.setStatus("Removed from favorites: " + t.Title)
 	} else {
-		// Add — prepend so most recent shows first
 		m.favoriteSet[t.ID] = true
 		m.favorites = append([]queue.Track{t}, m.favorites...)
 		m.setStatus("Added to favorites: " + t.Title)

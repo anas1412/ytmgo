@@ -8,7 +8,6 @@ import (
 	"ytmgo/internal/queue"
 )
 
-// lyricsApp has a cache in a map and a fetch that answers with l, err.
 func lyricsApp(l *lyrics.Lyrics, err error) (*App, map[string]string, *int) {
 	cache := map[string]string{}
 	fetches := 0
@@ -37,8 +36,6 @@ func TestLyricsAreCachedAndServedFromTheCache(t *testing.T) {
 	}
 }
 
-// A song with no lyrics is remembered as such; a failure is not, so the
-// next time asks again.
 func TestLyricsMissIsCachedFailureIsNot(t *testing.T) {
 	a, cache, _ := lyricsApp(nil, lyrics.ErrNotFound)
 	if v, err := a.Lyrics(queue.Track{ID: "none"}); err != nil || v.Found || v.Lines == nil {

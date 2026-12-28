@@ -7,18 +7,8 @@ import (
 	"testing"
 )
 
-// fakeDir holds the one fake yt-dlp every test in the package runs.
-// One for all of them, because deps.Path resolves a tool once per
-// process: a fake made per test would be deleted along with that test's
-// temp dir, and the next test would run the cached path to nothing.
 var fakeDir string
 
-// TestMain puts a fake yt-dlp on PATH. It writes its arguments to
-// $FAKE_ARGS and prints $FAKE_OUT, both set by each test through fake.
-// Unix only: it is a shell script. On Windows the tests that use it
-// skip — what they check is the arguments and the parsing, which do not
-// change per platform, and running the command is proc's job, which has
-// its own Windows test.
 func TestMain(m *testing.M) {
 	if runtime.GOOS != "windows" {
 		dir, err := os.MkdirTemp("", "ytresolve-fake")
@@ -29,7 +19,6 @@ func TestMain(m *testing.M) {
 		if err := os.WriteFile(filepath.Join(dir, "yt-dlp"), []byte(script), 0755); err != nil {
 			panic(err)
 		}
-		// In front of the real PATH: the script itself needs cat.
 		os.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 		fakeDir = dir
 	}
@@ -40,8 +29,6 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// fake makes the fake yt-dlp print out, and returns the file its
-// arguments land in.
 func fake(t *testing.T, out string) (argsFile string) {
 	t.Helper()
 	if fakeDir == "" {
@@ -67,9 +54,6 @@ func readArgs(t *testing.T, argsFile string) string {
 	return string(args)
 }
 
-// TestResolveURL runs Resolve against the fake, printing a canned
-// --flat-playlist entry. Flat entries carry "url" but no "webpage_url",
-// so this also covers the fallback.
 func TestResolveURL(t *testing.T) {
 	argsFile := fake(t, `{"id":"abc123","title":"Song","url":"https://www.youtube.com/watch?v=abc123","duration":215,"channel":"Artist"}`+"\n")
 
@@ -101,13 +85,11 @@ func TestStreamURL(t *testing.T) {
 	}
 }
 
-// Output that is not a URL is an error, not a stream the player would
-// fail on later with nothing to say why.
 func TestStreamURLRejectsNonURL(t *testing.T) {
 	argsFile := fake(t, "WARNING: something\n")
 
 	_, err := StreamURL("https://music.youtube.com/watch?v=abc123")
-	readArgs(t, argsFile) // it must have got as far as running yt-dlp
+	readArgs(t, argsFile)
 	if err == nil {
 		t.Fatal("non-URL output was accepted")
 	}

@@ -12,16 +12,13 @@ func TestParsePlaylist(t *testing.T) {
 		source string
 		id     string
 	}{
-		// YouTube, in the shapes people actually paste.
 		{"https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI", "youtube", "PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI"},
 		{"https://music.youtube.com/playlist?list=OLAK5uy_kmzoSOa_tCizE", "youtube", "OLAK5uy_kmzoSOa_tCizE"},
 		{"https://m.youtube.com/playlist?list=PLabc-123_x", "youtube", "PLabc-123_x"},
 		{"youtube.com/playlist?list=PLbare", "youtube", "PLbare"},
-		// A watch link that happens to sit in a playlist.
 		{"https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLmixed123", "youtube", "PLmixed123"},
 		{"  https://www.youtube.com/playlist?list=PLpadded  ", "youtube", "PLpadded"},
 
-		// Spotify: web link, share link with tracking, localised, and URI.
 		{"https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", "spotify", "37i9dQZF1DXcBWIGoYBM5M"},
 		{"https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc123", "spotify", "37i9dQZF1DXcBWIGoYBM5M"},
 		{"https://open.spotify.com/intl-fr/playlist/37i9dQZF1DXcBWIGoYBM5M", "spotify", "37i9dQZF1DXcBWIGoYBM5M"},
@@ -38,8 +35,6 @@ func TestParsePlaylist(t *testing.T) {
 	}
 }
 
-// Ordinary searches must never be mistaken for a playlist, or typing a
-// query would fetch something instead of searching for it.
 func TestParsePlaylistIgnoresQueries(t *testing.T) {
 	for _, q := range []string{
 		"", "charli xcx", "PLFgquLnL59alCl", "playlist", "my playlist list=PL123",
@@ -81,8 +76,6 @@ func TestBestMatch(t *testing.T) {
 	}
 }
 
-// TestLivePlaylistTracks runs both sources end to end: a YouTube link
-// straight through, and a Spotify link resolved track by track.
 func TestLivePlaylistTracks(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")

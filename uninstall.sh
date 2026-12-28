@@ -1,31 +1,7 @@
 #!/usr/bin/env bash
-# uninstall.sh — remove ytmgo and its data
-#
-# Usage:
-#   curl -fsSL https://raw.githubusercontent.com/anas1412/ytmgo/main/uninstall.sh | bash
-#
-# Flags:
-#   -y, --yes           skip all confirmations, remove everything
-#   --keep-downloads    keep downloaded audio files
-#   --keep-user-data    keep config database (settings, favorites, history)
-#
-# Examples:
-#   curl -fsSL ... | bash -s -- -y                          # silent full removal
-#   curl -fsSL ... | bash -s -- --keep-downloads            # keep files, prompt for rest
-#   curl -fsSL ... | bash -s -- -y --keep-user-data         # keep config, remove rest silently
-#
-# What this removes:
-#   1. The ytmgo binary (~/.local/bin/ytmgo or /usr/local/bin/ytmgo)
-#   2. The database (~/.local/share/ytmgo/ytmgo.db)         ← skipped with --keep-user-data
-#   3. Downloaded tracks (~/.local/share/ytmgo/downloads/)  ← skipped with --keep-downloads
-#
-# The yt-dlp installed beside the ytmgo binary is ours and is offered
-# for removal. Other system dependencies (mpv, ffmpeg, cava) are NOT
-# removed — they may be used by other applications.
 
 set -euo pipefail
 
-# ─── Colors ───────────────────────────────────────────────────────────
 if [ -t 1 ]; then
   BOLD=$'\033[1m'; RED=$'\033[31m'; GREEN=$'\033[32m'
   YELLOW=$'\033[33m'; BLUE=$'\033[34m'; RESET=$'\033[0m'
@@ -38,7 +14,6 @@ success() { printf '%s ✓%s  %s\n' "$GREEN"  "$RESET" "$*"; }
 warn()    { printf '%s !%s  %s\n' "$YELLOW" "$RESET" "$*"; }
 err()     { printf '%s ✗%s  %s\n' "$RED"    "$RESET" "$*" >&2; }
 
-# ─── Parse flags ──────────────────────────────────────────────────────
 YES=false
 KEEP_DOWNLOADS=false
 KEEP_USER_DATA=false
@@ -51,13 +26,10 @@ for arg in "$@"; do
   esac
 done
 
-# ─── Prompt helper ────────────────────────────────────────────────────
-# ask "Question?" default_is_yes (true/false)
-# Returns 0 (true) for yes, 1 (false) for no.
 ask() {
   local question=$1 default_yes=$2 answer
   if [ "$YES" = true ]; then
-    return 0  # always yes in silent mode
+    return 0
   fi
   local prompt
   if [ "$default_yes" = true ]; then
@@ -76,9 +48,6 @@ ask() {
 BINARY="ytmgo"
 BIN_PATH=""
 
-# rm_f removes a file, escalating to sudo only when the path is not
-# ours to delete — the binary and desktop entry live under /usr/local
-# when the installer had sudo.
 rm_f() {
   [ -e "$1" ] || return 1
   if rm -f "$1" 2>/dev/null; then
@@ -87,7 +56,6 @@ rm_f() {
   command -v sudo >/dev/null 2>&1 && sudo rm -f "$1"
 }
 
-# ─── 1. Remove the binary ────────────────────────────────────────────
 if ask "Remove the ytmgo binary?" true; then
   if command -v "$BINARY" >/dev/null 2>&1; then
     BIN_PATH=$(command -v "$BINARY")
@@ -112,10 +80,6 @@ else
   warn "Skipping binary removal."
 fi
 
-# ─── 1a. Remove the yt-dlp we installed ─────────────────────────────
-# install.sh puts an upstream yt-dlp beside the ytmgo binary, because a
-# packaged one cannot self-update and goes stale. Only that copy is
-# ours: a distro-managed yt-dlp lives elsewhere and is left alone.
 if [ -n "$BIN_PATH" ]; then
   OUR_YTDLP="${BIN_PATH%/*}/yt-dlp"
   if [ -f "$OUR_YTDLP" ] && ask "Remove the yt-dlp installed with ytmgo ($OUR_YTDLP)?" true; then
@@ -127,9 +91,6 @@ if [ -n "$BIN_PATH" ]; then
   fi
 fi
 
-# ─── 1b. Remove the desktop entry and icon ──────────────────────────
-# Installed since the launcher entry was added; older installs and the
-# Arch package (which pacman owns) simply have nothing to remove here.
 if ask "Remove the desktop entry and icon?" true; then
   removed=false
   for d in "${XDG_DATA_HOME:-$HOME/.local/share}" /usr/local/share; do
@@ -150,10 +111,6 @@ if ask "Remove the desktop entry and icon?" true; then
   fi
 fi
 
-# ─── 2. Remove the database (settings/favorites/history/queue) ────────
-# The data dir also holds downloads, which are step 3 and a separate
-# question — so this removes the database and log by name, never the
-# directory. ~/.config/ytmgo is where both lived before v1.
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/ytmgo"
 LEGACY_DIR="$HOME/.config/ytmgo"
 
@@ -176,7 +133,6 @@ else
   warn "No user data found."
 fi
 
-# ─── 3. Remove downloads ─────────────────────────────────────────────
 REMOVE_DOWNLOADS=false
 
 if [ "$KEEP_DOWNLOADS" = true ]; then
@@ -192,8 +148,6 @@ else
 fi
 
 if [ "$REMOVE_DOWNLOADS" = true ]; then
-  # Only the downloads subdirectory. The database sits beside it, and
-  # whether that goes was a separate question in step 2.
   for d in \
     "$HOME/.local/share/ytmgo/downloads" \
     "${XDG_DATA_HOME:+$XDG_DATA_HOME/ytmgo/downloads}"
@@ -207,7 +161,6 @@ if [ "$REMOVE_DOWNLOADS" = true ]; then
   done
 fi
 
-# Tidy up a ytmgo data directory that both steps have now emptied.
 for d in \
   "$HOME/.local/share/ytmgo" \
   "${XDG_DATA_HOME:+$XDG_DATA_HOME/ytmgo}"
@@ -215,12 +168,10 @@ do
   [ -n "$d" ] && [ -d "$d" ] && rmdir "$d" 2>/dev/null || true
 done
 
-# ─── Done ─────────────────────────────────────────────────────────────
 echo ""
 success "ytmgo has been uninstalled."
 
 if [ -n "$BIN_PATH" ]; then
-  # Suggest removing from PATH if the bin dir is only for ytmgo
   case ":$PATH:" in
     *":${BIN_PATH%/*}:"*) ;;
     *)

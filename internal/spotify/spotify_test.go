@@ -2,13 +2,10 @@ package spotify
 
 import "testing"
 
-// TestLivePlaylist hits the real embed endpoint. Skipped when the
-// network or the endpoint is unavailable, so CI never flakes on it.
 func TestLivePlaylist(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
 	}
-	// Today's Top Hits — Spotify's own editorial playlist, always public.
 	p, err := PlaylistTracks("37i9dQZF1DXcBWIGoYBM5M")
 	if err != nil {
 		t.Skipf("live playlist unavailable: %v", err)
@@ -31,8 +28,6 @@ func TestLivePlaylist(t *testing.T) {
 		p.Title, len(p.Tracks), p.Tracks[0].Title, p.Tracks[0].Artist, p.Tracks[0].DurationSec)
 }
 
-// A private or bogus id must fail with a usable message, not a panic or
-// an empty playlist that looks like success.
 func TestBadPlaylistFails(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")

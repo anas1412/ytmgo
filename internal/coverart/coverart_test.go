@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// solid builds a test image split down the middle: red left, blue right.
 func solid(w, h int) image.Image {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
@@ -21,8 +20,6 @@ func solid(w, h int) image.Image {
 	return img
 }
 
-// TestGridFitsBounds: the grid must never exceed the cells it was given,
-// or it would overflow the panel and shift the mouse hit zones below it.
 func TestGridFitsBounds(t *testing.T) {
 	img := solid(544, 544)
 	for _, size := range [][2]int{{40, 20}, {70, 30}, {10, 4}, {1, 1}} {
@@ -40,23 +37,18 @@ func TestGridFitsBounds(t *testing.T) {
 	}
 }
 
-// TestGridAspect: a square image should look square on screen — twice as
-// many columns as rows, since one cell stacks two pixels.
 func TestGridAspect(t *testing.T) {
 	rows := Grid(solid(544, 544), 60, 40)
 	w, h := Describe(rows)
 	if h == 0 {
 		t.Fatal("empty grid")
 	}
-	// On screen the grid is w wide and h*CellAspect tall in cell-width
-	// units; a square source should make those match.
 	ratio := float64(w) / (float64(h) * CellAspect)
 	if ratio < 0.88 || ratio > 1.12 {
 		t.Errorf("square image rendered at %dx%d cells (on-screen ratio %.2f), want ~1.0", w, h, ratio)
 	}
 }
 
-// TestGridWideImage checks a non-square source is fitted, not stretched.
 func TestGridWideImage(t *testing.T) {
 	rows := Grid(solid(800, 200), 60, 40)
 	w, h := Describe(rows)

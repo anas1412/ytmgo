@@ -7,8 +7,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// The settings page's two titles ride the top border like every other
-// panel's, and no content row is spent on them.
 func TestSettingsTitlesRideTheBorder(t *testing.T) {
 	m := worstCaseModel(t, 150, 40)
 	m.activePage = PageSettings
@@ -30,15 +28,11 @@ func TestSettingsTitlesRideTheBorder(t *testing.T) {
 	t.Logf("\n%s", strings.Join(out[:6], "\n"))
 }
 
-// Clicking a settings row selects the row that was clicked. The title
-// moving off the content shifted every item up one line.
 func TestSettingsClickHitsTheRowUnderTheCursor(t *testing.T) {
 	m := worstCaseModel(t, 150, 40)
 	m.activePage = PageSettings
 	frame := strings.Split(m.View(), "\n")
 
-	// Find the screen row the third setting's label is drawn on, then
-	// click it and check the cursor lands on the third setting.
 	want := 2
 	label := settingDefs[want].label
 	row := -1
@@ -57,15 +51,10 @@ func TestSettingsClickHitsTheRowUnderTheCursor(t *testing.T) {
 	}
 }
 
-// A description that does not fit is wrapped onto the next line, not
-// cut off with an ellipsis — the half that got cut was the half that
-// explained the setting.
 func TestSettingsDescriptionsWrapInsteadOfTruncating(t *testing.T) {
 	for _, w := range []int{100, 130, 150, 200} {
 		m := worstCaseModel(t, w, 44)
 		m.activePage = PageSettings
-		// The left half only: the shortcuts panel beside it is a
-		// fixed two-column table, not prose, and is not what wraps.
 		var left string
 		for l := range strings.SplitSeq(m.renderSettingsPanels(), "\n") {
 			if len(l) > w/2 {
@@ -79,17 +68,13 @@ func TestSettingsDescriptionsWrapInsteadOfTruncating(t *testing.T) {
 	}
 }
 
-// Wrapped rows are taller than unwrapped ones, so a click has to be
-// resolved by walking the rendered rows. Every line of the panel must
-// select the item it is drawn under — checked against the frame, not
-// against the builder that produced it.
 func TestSettingsClickHitsTheRowItIsDrawnUnder(t *testing.T) {
 	for _, w := range []int{100, 120, 150} {
 		m := worstCaseModel(t, w, 44)
 		m.activePage = PageSettings
 		frame := strings.Split(m.View(), "\n")
 
-		labelRow := map[int]int{} // frame line -> item index
+		labelRow := map[int]int{}
 		for y, l := range frame {
 			if !strings.Contains(l, "│") {
 				continue
@@ -108,8 +93,6 @@ func TestSettingsClickHitsTheRowItIsDrawnUnder(t *testing.T) {
 			t.Fatalf("width %d: only %d labels on screen", w, len(labelRow))
 		}
 
-		// Walk every line from the first label to the last, carrying
-		// the item whose block that line belongs to.
 		first, last := len(frame), 0
 		for y := range labelRow {
 			first, last = min(first, y), max(last, y)

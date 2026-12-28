@@ -2,7 +2,6 @@ package db
 
 import "testing"
 
-// Newest first; playing one again moves it to the front, updated.
 func TestRecentSources(t *testing.T) {
 	d := openTestDB(t)
 	for _, s := range []Source{
@@ -23,7 +22,6 @@ func TestRecentSources(t *testing.T) {
 	}
 }
 
-// Only the newest sourcesKept are kept.
 func TestRecentSourcesTrimmed(t *testing.T) {
 	d := openTestDB(t)
 	for i := range sourcesKept + 5 {

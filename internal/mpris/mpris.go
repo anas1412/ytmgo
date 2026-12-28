@@ -1,13 +1,3 @@
-// Package mpris exposes ytmgo as an org.mpris.MediaPlayer2 player on
-// the D-Bus session bus, so media keys, playerctl, and desktop widgets
-// (GNOME/KDE media controls, lock screens) can see and control playback.
-//
-// Data flows both ways:
-//   - the TUI pushes state in with Publish (title, artist, art, status)
-//   - external control (play/pause/next/prev) arrives on Commands()
-//
-// Everything is best-effort: no session bus (headless, SSH) means
-// Start returns an error the caller treats as "feature unavailable".
 package mpris
 
 import (
@@ -27,7 +17,6 @@ const (
 	playerIface = "org.mpris.MediaPlayer2.Player"
 )
 
-// Command is an external control request from a D-Bus client.
 type Command int
 
 const (
@@ -39,23 +28,21 @@ const (
 	CmdPrev
 )
 
-// Snapshot is the player state the TUI publishes.
 type Snapshot struct {
 	TrackID  string
 	Title    string
 	Artist   string
 	CoverURL string
-	Duration float64 // seconds
-	Position float64 // seconds
+	Duration float64
+	Position float64
 	Playing  bool
 	Paused   bool
-	Volume   int // 0-100
+	Volume   int
 	Shuffle  bool
 	LoopOne  bool
 	LoopAll  bool
 }
 
-// Service is a running MPRIS endpoint.
 type Service struct {
 	conn  *dbus.Conn
 	props *prop.Properties
@@ -65,7 +52,6 @@ type Service struct {
 	snap Snapshot
 }
 
-// Start connects to the session bus and claims the MPRIS name.
 func Start() (*Service, error) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
@@ -79,13 +65,10 @@ func Start() (*Service, error) {
 
 	propsSpec := map[string]map[string]*prop.Prop{
 		rootIface: {
-			"CanQuit":      {Value: false, Emit: prop.EmitTrue},
-			"CanRaise":     {Value: false, Emit: prop.EmitTrue},
-			"HasTrackList": {Value: false, Emit: prop.EmitTrue},
-			"Identity":     {Value: "ytmgo", Emit: prop.EmitTrue},
-			// Basename of the installed .desktop file. KDE and GNOME use
-			// it to pair the player with its icon and name in media
-			// widgets; without it ytmgo shows up unnamed and iconless.
+			"CanQuit":             {Value: false, Emit: prop.EmitTrue},
+			"CanRaise":            {Value: false, Emit: prop.EmitTrue},
+			"HasTrackList":        {Value: false, Emit: prop.EmitTrue},
+			"Identity":            {Value: "ytmgo", Emit: prop.EmitTrue},
 			"DesktopEntry":        {Value: "ytmgo", Emit: prop.EmitTrue},
 			"SupportedUriSchemes": {Value: []string{}, Emit: prop.EmitTrue},
 			"SupportedMimeTypes":  {Value: []string{}, Emit: prop.EmitTrue},
@@ -99,14 +82,13 @@ func Start() (*Service, error) {
 			"Shuffle":        {Value: false, Emit: prop.EmitTrue},
 			"Metadata":       {Value: map[string]dbus.Variant{}, Emit: prop.EmitTrue},
 			"Volume":         {Value: 1.0, Emit: prop.EmitTrue},
-			// Per the MPRIS spec, Position changes are not signalled.
-			"Position":      {Value: int64(0), Emit: prop.EmitFalse},
-			"CanGoNext":     {Value: true, Emit: prop.EmitTrue},
-			"CanGoPrevious": {Value: true, Emit: prop.EmitTrue},
-			"CanPlay":       {Value: true, Emit: prop.EmitTrue},
-			"CanPause":      {Value: true, Emit: prop.EmitTrue},
-			"CanSeek":       {Value: false, Emit: prop.EmitTrue},
-			"CanControl":    {Value: true, Emit: prop.EmitTrue},
+			"Position":       {Value: int64(0), Emit: prop.EmitFalse},
+			"CanGoNext":      {Value: true, Emit: prop.EmitTrue},
+			"CanGoPrevious":  {Value: true, Emit: prop.EmitTrue},
+			"CanPlay":        {Value: true, Emit: prop.EmitTrue},
+			"CanPause":       {Value: true, Emit: prop.EmitTrue},
+			"CanSeek":        {Value: false, Emit: prop.EmitTrue},
+			"CanControl":     {Value: true, Emit: prop.EmitTrue},
 		},
 	}
 	props, err := prop.Export(conn, objectPath, propsSpec)
@@ -144,7 +126,6 @@ func Start() (*Service, error) {
 		return nil, fmt.Errorf("mpris: request name: %w", err)
 	}
 	if reply != dbus.RequestNameReplyPrimaryOwner {
-		// Another ytmgo instance already owns the name.
 		conn.Close()
 		return nil, fmt.Errorf("mpris: name %s already taken", busName)
 	}
@@ -152,12 +133,10 @@ func Start() (*Service, error) {
 	return s, nil
 }
 
-// Commands returns the channel of external control requests.
 func (s *Service) Commands() <-chan Command {
 	return s.cmds
 }
 
-// Close releases the bus name and closes the connection.
 func (s *Service) Close() {
 	if s == nil || s.conn == nil {
 		return
@@ -166,19 +145,12 @@ func (s *Service) Close() {
 	s.conn.Close()
 }
 
-// trackIDRe strips characters that are invalid in a D-Bus object path.
 var trackIDRe = regexp.MustCompile(`[^A-Za-z0-9_]`)
 
-// Publish pushes the current player state to the bus. Cheap when
-// nothing visible changed; property-change signals fire only for
-// fields that differ from the previous snapshot.
 func (s *Service) Publish(snap Snapshot) {
 	if s == nil || s.props == nil {
 		return
 	}
-	// A dead bus connection surfaces as panics deep in godbus when
-	// emitting signals; playback must never die because a desktop
-	// session went away.
 	defer func() { recover() }()
 
 	s.mu.Lock()
@@ -247,7 +219,6 @@ func (s *Service) Publish(snap Snapshot) {
 		s.props.SetMust(playerIface, "Metadata", md)
 	}
 
-	// Position is served on demand (EmitFalse: no signal spam).
 	s.props.SetMust(playerIface, "Position", int64(snap.Position*1e6))
 }
 
@@ -257,8 +228,6 @@ func (s *Service) push(c Command) {
 	default:
 	}
 }
-
-// ─── D-Bus method handlers ──────────────────────────────────────────
 
 type rootHandler struct{}
 
@@ -298,7 +267,3 @@ func (h playerHandler) Previous() *dbus.Error {
 	h.s.push(CmdPrev)
 	return nil
 }
-
-// Seek, SetPosition, and OpenUri are deliberately not exported:
-// CanSeek is false and no URI schemes are supported, so per the MPRIS
-// spec clients must not call them.

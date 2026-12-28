@@ -10,17 +10,12 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// TestLiveArtistPageRenders drives the whole feature with a real
-// request: fetch a real artist, feed the message to the handler the
-// same way Update does, and read the rendered frame. Everything except
-// the keystroke itself, which the unit tests cover.
 func TestLiveArtistPageRenders(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
 	}
 	m := worstCaseModel(t, 150, 40)
 
-	// The command the I key returns.
 	msg := openArtistCmd("UCRr1xG_2WIDs18a6cIiCxeA", m.artistSeq+1)()
 	loaded, ok := msg.(ArtistLoadedMsg)
 	if !ok {
@@ -38,7 +33,6 @@ func TestLiveArtistPageRenders(t *testing.T) {
 	}
 	t.Logf("%s — %d songs, %d releases", m.openArtist.Name, len(m.artistSongs), len(m.streamAlbums()))
 
-	// Songs mode: the frame names the artist and lists their songs.
 	frame := m.View()
 	if !strings.Contains(frame, m.openArtist.Name) {
 		t.Error("the rendered frame does not name the artist")
@@ -53,7 +47,6 @@ func TestLiveArtistPageRenders(t *testing.T) {
 		t.Errorf("the first song %q is not on screen", m.artistSongs[0].Title)
 	}
 
-	// Releases mode.
 	nm, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'A'}})
 	m = nm.(Model)
 	frame = m.View()
@@ -67,13 +60,10 @@ func TestLiveArtistPageRenders(t *testing.T) {
 	if want := onScreenPrefix(albums[0].Title); !strings.Contains(frame, want) {
 		t.Errorf("the first release %q is not on screen", albums[0].Title)
 	}
-	// The header has to survive the switch — a grid of albums with no
-	// name on it says nothing about whose they are.
 	if !strings.Contains(frame, m.openArtist.Name) {
 		t.Error("the releases view dropped the artist's name")
 	}
 
-	// Every line still fits, in both modes.
 	for _, mode := range []string{"songs", "releases"} {
 		for i, line := range strings.Split(m.View(), "\n") {
 			if len(line) > 0 && lineWidth(line) > 150 {
@@ -87,18 +77,8 @@ func TestLiveArtistPageRenders(t *testing.T) {
 
 func lineWidth(s string) int { return lipgloss.Width(s) }
 
-// onScreenPrefix is the leading part of a title a row is sure to show.
-// A title wider than the panel is truncated with an ellipsis, so
-// matching the whole string really asserts that the title is short —
-// and which song an artist is most played for changes on its own. This
-// failed the day Daft Punk's became "Get Lucky (Radio Edit - feat.
-// Pharrell Williams and Nile Rodgers)", with the row rendering exactly
-// as it should.
-//
-// Runes, not bytes: a title can be CJK, and half a rune matches
-// nothing.
 func onScreenPrefix(title string) string {
-	const safe = 20 // the panel shows about fifty at this width
+	const safe = 20
 	r := []rune(title)
 	if len(r) > safe {
 		r = r[:safe]
@@ -106,10 +86,6 @@ func onScreenPrefix(title string) string {
 	return string(r)
 }
 
-// TestLiveArtistAlbumRoundTrip: opening a release from an artist page
-// and pressing esc must land back on that artist with everything
-// intact. It did not — the artist borrowed the album view's fields, and
-// leaving an album nils them, so the artist came back empty.
 func TestLiveArtistAlbumRoundTrip(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -127,7 +103,6 @@ func TestLiveArtistAlbumRoundTrip(t *testing.T) {
 		t.Fatalf("artist loaded with %d songs and %d releases", songsBefore, releases)
 	}
 
-	// Switch to releases and open the first one.
 	nm, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'A'}})
 	m = nm.(Model)
 	nm, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
@@ -149,7 +124,6 @@ func TestLiveArtistAlbumRoundTrip(t *testing.T) {
 	}
 	t.Logf("opened %q from %s", m.openAlbum.Title, name)
 
-	// esc: back to the artist, not out of everything.
 	nm, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
 	m = nm.(Model)
 	if m.openAlbum != nil {
@@ -167,21 +141,17 @@ func TestLiveArtistAlbumRoundTrip(t *testing.T) {
 	if !strings.Contains(m.View(), name) {
 		t.Error("the artist's name is not on screen after backing out")
 	}
-	// And the switch still works after the round trip.
 	nm, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'A'}})
 	if got := nm.(Model); len(got.streamTracks()) != songsBefore {
 		t.Errorf("A after the round trip listed %d songs, want %d", len(got.streamTracks()), songsBefore)
 	}
 }
 
-// TestLiveArtistCoverIsItsOwn: opening an artist must not leave the
-// previous album's cover under their name, and must load theirs.
 func TestLiveArtistCoverIsItsOwn(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
 	}
 	m := worstCaseModel(t, 150, 40)
-	// Pretend an album was open, with its art on screen.
 	m.albumArtURL = "https://example/previous-album.jpg"
 	m.albumArtImg = image.NewRGBA(image.Rect(0, 0, 544, 544))
 
@@ -199,7 +169,6 @@ func TestLiveArtistCoverIsItsOwn(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("no fetch was started for the artist's photo")
 	}
-	// And it really loads.
 	art, ok := cmd().(AlbumArtLoadedMsg)
 	if !ok {
 		t.Fatalf("the art fetch produced %T", cmd())
@@ -217,10 +186,6 @@ func TestLiveArtistCoverIsItsOwn(t *testing.T) {
 	t.Logf("artist photo %dx%d", b.Dx(), b.Dy())
 }
 
-// TestLiveAlbumFromArtistSong: pressing i on a song listed under its
-// artist opens the release that song came from, and esc steps back to
-// the artist. Those rows had no album id at all, so i said "no album
-// page" for every one of them.
 func TestLiveAlbumFromArtistSong(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -245,7 +210,6 @@ func TestLiveAlbumFromArtistSong(t *testing.T) {
 		t.Fatal("no song on the artist page links to its release")
 	}
 
-	// Put the cursor on one that has a release, and press a.
 	m.activePanel = PanelSearch
 	for i, s := range m.artistSongs {
 		if s.AlbumBrowseID != "" {
@@ -273,7 +237,6 @@ func TestLiveAlbumFromArtistSong(t *testing.T) {
 		t.Error("opening the release lost the artist underneath")
 	}
 
-	// esc returns to the artist, not out of everything.
 	nm, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
 	m = nm.(Model)
 	if m.openAlbum != nil || m.openArtist == nil {

@@ -7,8 +7,6 @@ import (
 	"ytmgo/internal/queue"
 )
 
-// LyricsView is a song's lyrics for the Lyrics tab. Found is false when
-// the song has none; Synced lines carry the second they are sung at.
 type LyricsView struct {
 	Found  bool        `json:"found"`
 	Synced bool        `json:"synced"`
@@ -20,9 +18,6 @@ type LyricLine struct {
 	Text string  `json:"text"`
 }
 
-// Lyrics finds t's lyrics as the TUI does: the cache first, so lyrics
-// seen once work offline, then LRCLIB, then YouTube Music. A definite
-// miss is cached too; a failure is not, so the next try asks again.
 func (a *App) Lyrics(t queue.Track) (LyricsView, error) {
 	if text, synced, found, err := a.cachedLyrics(t.ID); err == nil && found {
 		if text == "" {

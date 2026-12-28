@@ -6,11 +6,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// ─── Colour Palette ─────────────────────────────────────────────────
-// Assigned by setPalette from the active theme, so every style below is
-// rebuilt against whichever palette is in force. Declared as
-// TerminalColor because a palette may hold adaptive light/dark values
-// or plain ANSI indices.
 var (
 	colorBg, colorBgPanel, colorBgSurface     lipgloss.TerminalColor
 	colorBgHover, colorBorder, colorBorderFoc lipgloss.TerminalColor
@@ -22,13 +17,11 @@ var (
 	colorOnAccent                             lipgloss.TerminalColor
 )
 
-// Progress bar characters
 var (
 	barCharFull  = "█"
 	barCharEmpty = "░"
 )
 
-// ─── Styles ─────────────────────────────────────────────────────────
 var (
 	panelBorder, panelBorderFocused, styleHeader                    lipgloss.Style
 	styleLogo, styleVersion, styleUpdateAvail                       lipgloss.Style
@@ -45,17 +38,7 @@ var (
 	styleVizLow, styleVizMid, styleVizHigh                          lipgloss.Style
 )
 
-// buildStyles constructs every style from the colours currently in the
-// palette. Lipgloss resolves a style's colours when the style is built,
-// not when it renders, so a palette swap only takes effect once this has
-// run again.
 func buildStyles() {
-	// ─── Color Palette ──────────────────────────────────────────────────
-	// Industrial cyberpunk: deep backdrop, neon accents with semantic weight.
-	// Progress bar characters
-
-	// ─── Panel Borders ──────────────────────────────────────────────────
-
 	panelBorder = lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(colorBorder)
@@ -64,11 +47,6 @@ func buildStyles() {
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(colorBorderFoc)
 
-		// ─── Header ─────────────────────────────────────────────────────────
-
-	// No left padding: the header sat one column in from the panels
-	// below it, so the search field and the panel borders did not share
-	// an edge.
 	styleHeader = lipgloss.NewStyle().
 		Foreground(colorHeader).
 		Bold(true)
@@ -84,12 +62,6 @@ func buildStyles() {
 		Foreground(colorAccent2).
 		Bold(true)
 
-		// ─── Player Bar ─────────────────────────────────────────────────────
-
-	// The player's identity is its double border, not a bright colour:
-	// a mint glow while playing competed with the focused panel's accent
-	// border, leaving two things claiming attention. Playing shows in
-	// the content — the seek line, the ▶ — while the border stays quiet.
 	stylePlayerBox = lipgloss.NewStyle().
 		Border(lipgloss.DoubleBorder()).
 		BorderForeground(colorBorder).
@@ -118,7 +90,6 @@ func buildStyles() {
 		Foreground(colorAccent2).
 		Bold(true)
 
-	// Mode indicators
 	styleModeActive = lipgloss.NewStyle().
 		Foreground(colorAccent2).
 		Bold(true)
@@ -126,15 +97,11 @@ func buildStyles() {
 	styleModeInactive = lipgloss.NewStyle().
 		Foreground(colorTextDim)
 
-	// Volume bar
 	styleVolumeLabel = lipgloss.NewStyle().
 		Foreground(colorTextDim)
 
-	// Separator for controls
 	styleCtrlSep = lipgloss.NewStyle().
 		Foreground(colorTextDim)
-
-		// ─── Download Bar ───────────────────────────────────────────────────
 
 	styleDownloadLabel = lipgloss.NewStyle().
 		Foreground(colorDownload).
@@ -148,31 +115,21 @@ func buildStyles() {
 		Foreground(colorError).
 		Bold(true)
 
-		// ─── Panel Titles ───────────────────────────────────────────────────
-
-	// No padding: the title rides inside a top border now, and boxTitled
-	// supplies the spacing around it.
 	stylePanelTitle = lipgloss.NewStyle().
 		Foreground(colorAccent).
 		Bold(true)
-
-		// ─── Page Navigation Tabs ───────────────────────────────────────────
 
 	styleNavTab = lipgloss.NewStyle().
 		Foreground(colorTextDim).
 		PaddingLeft(1).
 		PaddingRight(1)
 
-	// Underline as well as bold and colour: on themes where the accent
-	// is close to the text colour, bold alone did not mark the tab.
 	styleNavTabActive = lipgloss.NewStyle().
 		Foreground(colorAccent2).
 		Bold(true).
 		Underline(true).
 		PaddingLeft(1).
 		PaddingRight(1)
-
-		// ─── Settings ───────────────────────────────────────────────────────
 
 	styleSettingsLabel = lipgloss.NewStyle().
 		Foreground(colorAccent).
@@ -199,8 +156,6 @@ func buildStyles() {
 		Foreground(colorDownload).
 		Bold(true)
 
-		// ─── Help Bar ───────────────────────────────────────────────────────
-
 	styleHelp = lipgloss.NewStyle().
 		Foreground(colorTextDim).
 		PaddingLeft(1)
@@ -208,23 +163,14 @@ func buildStyles() {
 	styleHelpKey = lipgloss.NewStyle().
 		Foreground(colorAccent2)
 
-		// ─── Inline Key Hints ───────────────────────────────────────────────
-		//
-		// Rendered directly next to the UI element a key controls (play button,
-		// mode indicators, panel titles, header) instead of only in the help
-		// bar. Uses the same accent as styleHelpKey for visual consistency.
-
 	styleKeyHint = lipgloss.NewStyle().
 		Foreground(colorAccent2).
 		Bold(true)
-
-		// ─── Status ─────────────────────────────────────────────────────────
 
 	styleStatus = lipgloss.NewStyle().
 		Foreground(colorAccent2).
 		PaddingLeft(1)
 
-	// Idle tip: dimmer than action status so the eye can tell them apart.
 	styleStatusIdle = lipgloss.NewStyle().
 		Foreground(colorTextDim).
 		PaddingLeft(1).
@@ -234,13 +180,6 @@ func buildStyles() {
 		Foreground(colorError).
 		PaddingLeft(1)
 
-		// ─── Progress / Volume Bars ─────────────────────────────────────────
-
-		// renderProgressBar draws a proportional bar using solid fill blocks.
-
-		// ─── Visualizer ─────────────────────────────────────────────────────
-		// Bars run cool at the base to hot at the peak.
-
 	styleVizLow = lipgloss.NewStyle().Foreground(colorAccent)
 	styleVizMid = lipgloss.NewStyle().Foreground(colorAccent2)
 	styleVizHigh = lipgloss.NewStyle().Foreground(colorAccent3)
@@ -248,9 +187,6 @@ func buildStyles() {
 	buildInlineStyles()
 }
 
-// renderSeekBar is the player's own progress line: solid fill, a
-// playhead where the fill ends, and a dotted dim track for the rest —
-// so the current position reads as a point, not just an edge.
 func renderSeekBar(pct float64, width int) string {
 	if width <= 0 {
 		return ""

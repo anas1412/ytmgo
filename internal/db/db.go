@@ -1,5 +1,3 @@
-// Package db provides a persistent SQLite wrapper for queue state,
-// favorites, and play history.
 package db
 
 import (
@@ -16,15 +14,10 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// DB wraps *sql.DB with lifecycle management.
 type DB struct {
 	*sql.DB
 }
 
-// legacyDir is where everything lived before v1: a literal ~/.config,
-// ignoring XDG_CONFIG_HOME, and holding a database rather than any
-// configuration. Kept only so an existing install can be moved out of
-// it once.
 func legacyDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -33,12 +26,6 @@ func legacyDir() (string, error) {
 	return filepath.Join(home, ".config", "ytmgo"), nil
 }
 
-// dbPath returns the path to the SQLite database file, creating its
-// directory and moving any pre-v1 database into it.
-//
-// The database is state, not configuration, so it belongs under the
-// platform data dir — XDG_DATA_HOME on Linux, %LOCALAPPDATA% on
-// Windows — beside the downloads that already live there.
 func dbPath() (string, error) {
 	base, err := settings.UserDataDir()
 	if err != nil {
@@ -52,28 +39,20 @@ func dbPath() (string, error) {
 
 	if old, err := legacyDir(); err == nil {
 		if err := migrateLegacyDB(filepath.Join(old, "ytmgo.db"), path); err != nil {
-			// Better a database in the old place than none at all: an
-			// upgrade that cannot move the file must still open it.
 			return filepath.Join(old, "ytmgo.db"), nil
 		}
 	}
 	return path, nil
 }
 
-// migrateLegacyDB moves a pre-v1 database to its new home. Does nothing
-// when there is already one at the destination, or nothing to move.
 func migrateLegacyDB(oldPath, newPath string) error {
 	if _, err := os.Stat(newPath); err == nil {
-		return nil // already migrated, or a fresh install
+		return nil
 	}
 	if _, err := os.Stat(oldPath); err != nil {
-		return nil // nothing to move
+		return nil
 	}
 
-	// Fold the write-ahead log back into the main file first. The
-	// database runs in WAL mode, so recent writes live in a -wal
-	// sidecar; moving only the .db and leaving that behind silently
-	// discards them.
 	if db, err := sql.Open("sqlite", oldPath+"?_pragma=busy_timeout(5000)"); err == nil {
 		_, cerr := db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
 		db.Close()
@@ -85,13 +64,11 @@ func migrateLegacyDB(oldPath, newPath string) error {
 	if err := os.Rename(oldPath, newPath); err != nil {
 		return fmt.Errorf("cannot move %s to %s: %w", oldPath, newPath, err)
 	}
-	// Checkpointed, so these hold nothing the moved file does not.
 	os.Remove(oldPath + "-wal")
 	os.Remove(oldPath + "-shm")
 	return nil
 }
 
-// schema contains the DDL statements executed on database open.
 const schema = `
 CREATE TABLE IF NOT EXISTS queue_state (
     id          INTEGER PRIMARY KEY CHECK (id = 1),
@@ -188,14 +165,8 @@ CREATE TABLE IF NOT EXISTS settings (
 
 const insertDefaultQueueState = `INSERT OR IGNORE INTO queue_state (id, tracks, current_idx, shuffle, repeat, repeat_all) VALUES (1, '[]', -1, 0, 0, 0);`
 
-// tidal_proxy_url is omitted: the column survives in old databases (and
-// the schema, for their sake) but the app no longer reads it — search
-// and recommendations moved to YouTube Music's own API.
 const insertDefaultSettings = `INSERT OR IGNORE INTO settings (id, playback_mode, default_volume, search_limit, download_dir, download_format, show_quotes, discord_rpc_enabled, autoplay_enabled) VALUES (1, 0, 80, 20, 'downloads', 'm4a', 1, 1, 1);`
 
-// Open opens (or creates) the SQLite database, runs migrations, and
-// returns a DB handle. The database is opened with WAL journal mode,
-// foreign keys enabled, and immediate transaction locking.
 func Open() (*DB, error) {
 	path, err := dbPath()
 	if err != nil {
@@ -204,8 +175,6 @@ func Open() (*DB, error) {
 	return openAt(path)
 }
 
-// openAt is Open against a given file, so the path resolution and the
-// migration can be exercised without moving the caller's real database.
 func openAt(path string) (*DB, error) {
 	dsn := path + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
@@ -218,8 +187,6 @@ func openAt(path string) (*DB, error) {
 		return nil, fmt.Errorf("db: create schema: %w", err)
 	}
 
-	// Migrations for existing databases — each ADD COLUMN safely errors
-	// out if the column already exists.
 	db.Exec(`ALTER TABLE settings ADD COLUMN discord_rpc_enabled INTEGER NOT NULL DEFAULT 1`)
 	db.Exec(`ALTER TABLE settings ADD COLUMN autoplay_enabled INTEGER NOT NULL DEFAULT 1`)
 	db.Exec(`ALTER TABLE settings ADD COLUMN tidal_proxy_url TEXT NOT NULL DEFAULT 'https://eu-central.monochrome.tf'`)
@@ -252,19 +219,13 @@ func openAt(path string) (*DB, error) {
 	return &DB{db}, nil
 }
 
-// Close closes the underlying SQLite database connection.
 func (d *DB) Close() error {
 	return d.DB.Close()
 }
 
-// ─── Queue ──────────────────────────────────────────────────────────────
-
-// LoadQueue reads the persisted queue state from the database.
-// Returns tracks, shuffle flags, and any error. currentIndex is always set
-// to -1 by the caller (Queue.LoadData) — see queue.go.
 func (d *DB) LoadQueue() (tracks []queue.Track, shuffle, repeat, repeatAll bool, err error) {
 	var rawTracks string
-	var s, r, ra int // SQLite stores booleans as INTEGER 0/1
+	var s, r, ra int
 	row := d.QueryRow(`SELECT tracks, shuffle, repeat, repeat_all FROM queue_state WHERE id = 1`)
 	if err := row.Scan(&rawTracks, &s, &r, &ra); err != nil {
 		return nil, false, false, false, fmt.Errorf("load queue: %w", err)
@@ -279,7 +240,6 @@ func (d *DB) LoadQueue() (tracks []queue.Track, shuffle, repeat, repeatAll bool,
 	return tracks, shuffle, repeat, repeatAll, nil
 }
 
-// SaveQueue writes the current queue state to the database.
 func (d *DB) SaveQueue(tracks []queue.Track, currentIndex int, shuffle, repeat, repeatAll bool) error {
 	raw, err := json.Marshal(tracks)
 	if err != nil {
@@ -295,10 +255,6 @@ func (d *DB) SaveQueue(tracks []queue.Track, currentIndex int, shuffle, repeat, 
 	return nil
 }
 
-// ─── Favorites ──────────────────────────────────────────────────────────
-
-// LoadFavorites reads all favorited tracks from the database, ordered
-// most-recent-first (descending by id).
 func (d *DB) LoadFavorites() ([]queue.Track, error) {
 	rows, err := d.Query(`SELECT track_id, title, artist, duration, duration_sec, cover_url, url FROM favorites ORDER BY id DESC`)
 	if err != nil {
@@ -323,7 +279,6 @@ func (d *DB) LoadFavorites() ([]queue.Track, error) {
 	return favs, nil
 }
 
-// SaveFavorites replaces the entire favorites list with the provided tracks.
 func (d *DB) SaveFavorites(tracks []queue.Track) error {
 	tx, err := d.Begin()
 	if err != nil {
@@ -353,28 +308,19 @@ func (d *DB) SaveFavorites(tracks []queue.Track) error {
 	return nil
 }
 
-// ─── Play history ───────────────────────────────────────────────────────
-
-// PlayHistoryEntry is a single row from the play_history table.
 type PlayHistoryEntry struct {
 	ID       int    `json:"id"`
 	TrackID  string `json:"track_id"`
 	Title    string `json:"title"`
 	Artist   string `json:"artist"`
 	CoverURL string `json:"cover_url"`
-	PlayedAt string `json:"played_at"` // ISO 8601 timestamp
+	PlayedAt string `json:"played_at"`
 }
 
-// RecordPlay records a play history entry for the given track.
-// If the most recent entry is the same track, it updates the timestamp
-// instead of duplicating the entry (avoids stacking the same track
-// when playing it repeatedly).
 func (d *DB) RecordPlay(t queue.Track) error {
-	// Check if the latest played track is the same one.
 	var lastTrackID string
 	err := d.DB.QueryRow(`SELECT track_id FROM play_history ORDER BY id DESC LIMIT 1`).Scan(&lastTrackID)
 	if err == nil && lastTrackID == t.ID {
-		// Same track played again — bump the timestamp on the latest entry.
 		_, err := d.Exec(`UPDATE play_history SET played_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = (SELECT MAX(id) FROM play_history)`)
 		if err != nil {
 			return fmt.Errorf("update play history: %w", err)
@@ -382,7 +328,6 @@ func (d *DB) RecordPlay(t queue.Track) error {
 		return nil
 	}
 
-	// Different track (or no history yet) — insert a new record.
 	_, err = d.Exec(`INSERT INTO play_history (track_id, title, artist, cover_url) VALUES (?, ?, ?, ?)`,
 		t.ID, t.Title, t.Artist, t.CoverURL)
 	if err != nil {
@@ -391,8 +336,6 @@ func (d *DB) RecordPlay(t queue.Track) error {
 	return nil
 }
 
-// LoadPlayHistory returns the most recent play history entries.
-// limit caps the number of rows; offset enables pagination.
 func (d *DB) LoadPlayHistory(limit, offset int) ([]PlayHistoryEntry, error) {
 	rows, err := d.Query(`SELECT id, track_id, title, artist, cover_url, played_at FROM play_history ORDER BY id DESC LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
@@ -414,7 +357,6 @@ func (d *DB) LoadPlayHistory(limit, offset int) ([]PlayHistoryEntry, error) {
 	return entries, nil
 }
 
-// ClearPlayHistory deletes all play history entries.
 func (d *DB) ClearPlayHistory() error {
 	_, err := d.Exec(`DELETE FROM play_history`)
 	if err != nil {
@@ -423,10 +365,6 @@ func (d *DB) ClearPlayHistory() error {
 	return nil
 }
 
-// ─── Settings ────────────────────────────────────────────────────────────
-
-// LoadSettings reads the single settings row from the database.
-// Returns Defaults if the row doesn't exist or any error occurs.
 func (d *DB) LoadSettings() (*settings.Settings, error) {
 	var s settings.Settings
 	var showQuotes, discordRPC, autoplayEnabled, showHints, vizOn, lyricsOn, copyMusic int
@@ -444,7 +382,6 @@ func (d *DB) LoadSettings() (*settings.Settings, error) {
 	return &s, nil
 }
 
-// SaveSettings writes settings to the database.
 func (d *DB) SaveSettings(s *settings.Settings) error {
 	_, err := d.Exec(
 		`UPDATE settings SET playback_mode = ?, default_volume = ?, search_limit = ?, download_dir = ?, download_format = ?, show_quotes = ?, discord_rpc_enabled = ?, autoplay_enabled = ?, theme = ?, show_hints = ?, visualizer_on = ?, lyrics_on = ?, copy_music_links = ?, lastfm_session_key = ?, lastfm_user = ?, library_dirs = ? WHERE id = 1`,
@@ -456,11 +393,6 @@ func (d *DB) SaveSettings(s *settings.Settings) error {
 	return nil
 }
 
-// ─── URL Cache ───────────────────────────────────────────────────────────
-
-// SaveCachedURL stores a resolved YouTube URL for a track, keyed by
-// the track's internal ID.  The cache persists across restarts so
-// previously-played tracks start instantly without a fresh yt-dlp call.
 func (d *DB) SaveCachedURL(trackID, url string) error {
 	_, err := d.Exec(`INSERT OR REPLACE INTO url_cache (track_id, url, resolved_at) VALUES (?, ?, datetime('now'))`, trackID, url)
 	if err != nil {
@@ -469,8 +401,6 @@ func (d *DB) SaveCachedURL(trackID, url string) error {
 	return nil
 }
 
-// LoadCachedURL reads a previously-resolved YouTube URL for a track.
-// Returns ("", nil) when no cache entry exists.
 func (d *DB) LoadCachedURL(trackID string) (string, error) {
 	var url string
 	err := d.QueryRow(`SELECT url FROM url_cache WHERE track_id = ?`, trackID).Scan(&url)
@@ -483,22 +413,12 @@ func (d *DB) LoadCachedURL(trackID string) (string, error) {
 	return url, nil
 }
 
-// ─── Lyrics cache ────────────────────────────────────────────────────────
-
-// SaveCachedLyrics stores fetched lyrics for a track, keyed by the
-// track's video ID. An empty text records a definitive miss ("no
-// lyrics exist"), so replays don't refetch; transient failures are
-// never saved.
 func (d *DB) SaveCachedLyrics(trackID, text string, synced bool) error {
 	_, err := d.Exec(`INSERT OR REPLACE INTO lyrics_cache (track_id, lyrics, synced, fetched_at) VALUES (?, ?, ?, datetime('now'))`,
 		trackID, text, boolInt(synced))
 	if err != nil {
 		return fmt.Errorf("save cached lyrics: %w", err)
 	}
-	// Keep the newest lyricsCacheMax and drop the rest. A song's lyrics
-	// never change, so this is a size bound rather than a staleness one:
-	// evicting one costs a single refetch, after which it is the newest
-	// row again. At roughly 800 bytes a track the cap is about 1.5 MB.
 	_, err = d.Exec(`DELETE FROM lyrics_cache WHERE track_id NOT IN (
 		SELECT track_id FROM lyrics_cache ORDER BY fetched_at DESC, rowid DESC LIMIT ?)`,
 		lyricsCacheMax)
@@ -508,15 +428,8 @@ func (d *DB) SaveCachedLyrics(trackID, text string, synced bool) error {
 	return nil
 }
 
-// lyricsCacheMax is how many tracks' lyrics are kept. A var so the test
-// can shrink it: exercising the cap at its real size means two thousand
-// inserts, which is ten seconds the suite does not need to spend.
 var lyricsCacheMax = 2000
 
-// LoadCachedLyrics reads cached lyrics for a track. found reports
-// whether a row exists at all: found with empty text is a recorded
-// miss ("no lyrics exist") and must not be refetched, while found
-// false means the track was never looked up.
 func (d *DB) LoadCachedLyrics(trackID string) (text string, synced, found bool, err error) {
 	var stored string
 	var s int
@@ -530,12 +443,6 @@ func (d *DB) LoadCachedLyrics(trackID string) (text string, synced, found bool, 
 	return stored, s != 0, true, nil
 }
 
-// ─── Library metadata cache ─────────────────────────────────────────────
-
-// LoadLibraryCache returns the cached ffprobe results keyed by file path.
-// The scan skips ffprobe for any file whose mtime matches its cache row,
-// which turns the startup scan from N subprocess spawns into zero for an
-// unchanged library.
 func (d *DB) LoadLibraryCache() (library.DurationCache, error) {
 	rows, err := d.Query(`SELECT file_path, mtime, duration_sec, title, artist, album FROM library_cache`)
 	if err != nil {
@@ -558,7 +465,6 @@ func (d *DB) LoadLibraryCache() (library.DurationCache, error) {
 	return cache, nil
 }
 
-// SaveLibraryCache upserts freshly probed entries.
 func (d *DB) SaveLibraryCache(updates library.DurationCache) error {
 	if len(updates) == 0 {
 		return nil
@@ -585,8 +491,6 @@ func (d *DB) SaveLibraryCache(updates library.DurationCache) error {
 	}
 	return nil
 }
-
-// ─── Helpers ────────────────────────────────────────────────────────────
 
 func boolInt(b bool) int {
 	if b {

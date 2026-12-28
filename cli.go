@@ -21,17 +21,6 @@ import (
 	"ytmgo/internal/ytmusic"
 )
 
-// Headless subcommands. Running ytmgo with no arguments opens the TUI;
-// these let it be used as a plain CLI tool and scripted:
-//
-//	ytmgo search <query>     print matching tracks
-//	ytmgo play   <query>     play the first match, block until it ends
-//	ytmgo download <query>   download the first match
-//
-// Each command is self-contained: no TUI, no queue, no database writes
-// beyond reading the user's settings so downloads land in the same
-// folder and format the app is configured for.
-
 const cliUsage = `ytmgo — YouTube Music from the terminal
 
 Usage:
@@ -53,15 +42,11 @@ An album download creates its own folder and numbers the tracks:
 While the player is running, your keyboard's media keys control it.
 `
 
-// Sentinel errors so the dispatcher can map a cause to an exit code:
-// misuse exits 2, a genuine failure exits 1.
 var (
 	errNoQuery = errors.New("missing search query")
 	errBadFlag = errors.New("invalid option")
 )
 
-// runCLI dispatches a subcommand. Returns false when args name no
-// subcommand, in which case the caller launches the TUI.
 func runCLI(args []string) (handled bool, exitCode int) {
 	if len(args) == 0 {
 		return false, 0
@@ -100,16 +85,8 @@ func runCLI(args []string) (handled bool, exitCode int) {
 	return false, 0
 }
 
-// flagsWithValues names the options that consume the next argument, so
-// hoistFlags knows "-f mp3" is one option and not an option plus a
-// query word.
 var flagsWithValues = map[string]bool{"f": true, "format": true, "l": true, "location": true}
 
-// hoistFlags separates options from query words wherever they appear.
-// Go's flag package stops parsing at the first non-flag argument, so
-// without this "ytmgo download bebalee -f mp3" would silently ignore
-// -f and fold "-f mp3" into the search text. Everything after a bare
-// "--" is treated as literal query text.
 func hoistFlags(args []string) (flags, query []string) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
@@ -120,7 +97,6 @@ func hoistFlags(args []string) (flags, query []string) {
 		if len(a) > 1 && strings.HasPrefix(a, "-") {
 			flags = append(flags, a)
 			name := strings.TrimLeft(a, "-")
-			// "--format=mp3" carries its value already.
 			if strings.Contains(name, "=") {
 				continue
 			}
@@ -135,13 +111,9 @@ func hoistFlags(args []string) (flags, query []string) {
 	return flags, query
 }
 
-// joinQuery rebuilds the query from argv so quoting is optional:
-// `ytmgo play homage mild high club` works without quotes.
 func joinQuery(args []string) string {
 	out := ""
 	for _, a := range args {
-		// Our own listings print "Title — Artist", so a pasted-back line
-		// arrives with a standalone dash that matches nothing upstream.
 		if a == "" || a == "—" || a == "–" {
 			continue
 		}
@@ -152,8 +124,6 @@ func joinQuery(args []string) string {
 	}
 	return out
 }
-
-// ─── search ─────────────────────────────────────────────────────────
 
 const cliSearchLimit = 10
 
@@ -203,12 +173,7 @@ func cliSearch(args []string) error {
 	return nil
 }
 
-// ─── play ───────────────────────────────────────────────────────────
-
 func cliPlay(args []string) error {
-	// play takes no options. Reject them rather than letting them fall
-	// through as search text, where "-a album" would silently look for a
-	// song literally called "-a album".
 	flags, words := hoistFlags(args)
 	if len(flags) > 0 {
 		return fmt.Errorf("%w: play takes no options (got %s)", errBadFlag, flags[0])
@@ -229,11 +194,6 @@ func cliPlay(args []string) error {
 		return err
 	}
 
-	// Show the track on Discord while it plays, same as the TUI does —
-	// and honour the same Settings toggle. Discord not running (or the
-	// feature disabled) is not an error; playback carries on regardless.
-	// One Update is enough: it sends a start timestamp, so Discord
-	// counts the elapsed time itself.
 	if loadSettings().DiscordRPCEnabled {
 		if err := discordrpc.Init(); err == nil {
 			defer discordrpc.Close()
@@ -241,8 +201,6 @@ func cliPlay(args []string) error {
 		}
 	}
 
-	// Ctrl+C stops playback and exits cleanly (mpv is shut down by the
-	// deferred Shutdown, so nothing is left running).
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 
@@ -267,15 +225,9 @@ func cliPlay(args []string) error {
 	}
 }
 
-// ─── download ───────────────────────────────────────────────────────
-
-// cliDownload parses its own flags so the format and destination can be
-// overridden per invocation; both default to the app's saved settings.
-//
-//	ytmgo download -f mp3 -l . homage
 func cliDownload(args []string) error {
 	fs := flag.NewFlagSet("download", flag.ContinueOnError)
-	fs.SetOutput(io.Discard) // errors are reported by the dispatcher
+	fs.SetOutput(io.Discard)
 	var format, location string
 	var album bool
 	fs.BoolVar(&album, "album", false, "download a whole album into its own folder")
@@ -348,9 +300,6 @@ func cliDownload(args []string) error {
 	return fmt.Errorf("download ended without result")
 }
 
-// downloadAlbum fetches an album's tracklist and downloads every track
-// into "<parent>/<Artist> - <Album>/", numbered so the folder sorts in
-// album order. One failed track is reported but does not abort the rest.
 func downloadAlbum(query, parentDir, format string) error {
 	albums, err := ytmusic.SearchAlbums(query, 1)
 	if err != nil {
@@ -388,7 +337,6 @@ func downloadAlbum(query, parentDir, format string) error {
 
 		d.EnqueueAs(t.VideoID, t.Title, alb.Artist, ytmusic.WatchURL(t.VideoID), dir, t.CoverURL, stem)
 
-		// One job at a time: consume events until this one settles.
 		done := false
 		for !done {
 			evt, ok := <-d.Progress()
@@ -428,8 +376,6 @@ func downloadAlbum(query, parentDir, format string) error {
 	return nil
 }
 
-// resolveFormat validates a --format override, falling back to the
-// configured format when the flag is absent.
 func resolveFormat(f string, set *settings.Settings) (string, error) {
 	if f == "" {
 		return set.DownloadFormat, nil
@@ -441,10 +387,6 @@ func resolveFormat(f string, set *settings.Settings) (string, error) {
 	return "", fmt.Errorf("unsupported format %q (use m4a or mp3)", f)
 }
 
-// resolveLocation turns a --location override into an absolute
-// directory, creating it if needed. "." means the current directory and
-// a leading "~" is expanded; empty falls back to the configured
-// download directory.
 func resolveLocation(loc string, set *settings.Settings) (string, error) {
 	if loc == "" {
 		return set.ResolveDownloadDir(), nil
@@ -466,9 +408,6 @@ func resolveLocation(loc string, set *settings.Settings) (string, error) {
 	return abs, nil
 }
 
-// ─── shared helpers ─────────────────────────────────────────────────
-
-// firstMatch returns the top search result for a query.
 func firstMatch(query string) (search.Result, error) {
 	results, err := search.Search(query, 1)
 	if err != nil {
@@ -480,9 +419,6 @@ func firstMatch(query string) (search.Result, error) {
 	return results[0], nil
 }
 
-// loadSettings reads the user's saved settings so CLI downloads share
-// the app's directory and format. Falls back to defaults when the
-// database is unavailable.
 func loadSettings() *settings.Settings {
 	database, err := db.Open()
 	if err != nil {
@@ -496,8 +432,6 @@ func loadSettings() *settings.Settings {
 	return s
 }
 
-// isTTY reports whether stdout is a terminal, so progress lines that
-// use carriage returns are skipped when the output is piped to a file.
 func isTTY() bool {
 	fi, err := os.Stdout.Stat()
 	if err != nil {
@@ -506,7 +440,6 @@ func isTTY() bool {
 	return fi.Mode()&os.ModeCharDevice != 0
 }
 
-// progressBar renders a fixed-width fill bar for the download percentage.
 func progressBar(pct float64, width int) string {
 	if width <= 0 {
 		return ""

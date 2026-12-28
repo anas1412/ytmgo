@@ -13,8 +13,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// artistOnScreen is a settled artist page with one of its songs under
-// the cursor, built without touching the network.
 func artistOnScreen(t *testing.T) Model {
 	t.Helper()
 	m := worstCaseModel(t, 150, 40)
@@ -32,10 +30,6 @@ func artistOnScreen(t *testing.T) Model {
 	return m
 }
 
-// Both waits look the same and both name what they are fetching. They
-// used to be opposites: an album blanked the panel for a bare "Loading
-// album…", and an artist showed nothing at all — the previous artist's
-// songs stayed put for the whole fetch, so the key looked dead.
 func TestBothBrowseLoadsLookTheSame(t *testing.T) {
 	artist := artistOnScreen(t)
 
@@ -60,14 +54,11 @@ func TestBothBrowseLoadsLookTheSame(t *testing.T) {
 		if !strings.Contains(body, tc.want) {
 			t.Errorf("%s: the wait does not name what it is fetching (%q):\n%s", tc.name, tc.want, body)
 		}
-		// The stale list must be gone — that was the artist bug.
 		if strings.Contains(body, "One More Time") {
 			t.Errorf("%s: the previous page is still on screen while loading:\n%s", tc.name, body)
 		}
 	}
 
-	// And the titles match, rather than one keeping a title whose keys
-	// do nothing yet.
 	at, _, _ := strings.Cut(loadingArtist.renderPanels(), "\n")
 	bt, _, _ := strings.Cut(loadingAlbum.renderPanels(), "\n")
 	if at != bt {
@@ -78,13 +69,9 @@ func TestBothBrowseLoadsLookTheSame(t *testing.T) {
 	}
 }
 
-// esc during a load cancels it. Without the sequence bump the response
-// arrived a second later and opened the page anyway.
 func TestEscCancelsABrowseLoad(t *testing.T) {
 	base := artistOnScreen(t)
 
-	// An artist load, cancelled: the late response is dropped and the
-	// artist already open is untouched.
 	m := base
 	m.openArtistOfSelected()
 	if !m.isLoadingArtist {
@@ -105,7 +92,6 @@ func TestEscCancelsABrowseLoad(t *testing.T) {
 		t.Errorf("the cancelled fetch opened %q anyway", got)
 	}
 
-	// An album load, cancelled the same way.
 	m2 := base
 	m2.openAlbumOfSelected()
 	if !m2.isLoadingAlbum {
@@ -127,10 +113,6 @@ func TestEscCancelsABrowseLoad(t *testing.T) {
 	}
 }
 
-// The cover is a kitty overlay the terminal keeps until something
-// deletes it. The wait replaces the strip that draws it, so starting a
-// fetch has to owe the terminal that delete — otherwise the old
-// artist's photo hangs over the loading message, hiding it.
 func TestLoadingClearsTheStaleCover(t *testing.T) {
 	m := artistOnScreen(t)
 	m.albumArtImg = image.NewRGBA(image.Rect(0, 0, 8, 8))
@@ -139,9 +121,6 @@ func TestLoadingClearsTheStaleCover(t *testing.T) {
 		t.Fatal("the settled artist page is not showing its cover")
 	}
 
-	// A with the cursor in the browse list flips to the releases, so
-	// the artist case is the one that actually fetches: a queue track
-	// by somebody else, which is where this was seen.
 	fromQueue := m
 	fromQueue.queue.Clear()
 	fromQueue.queue.Add(queue.Track{
@@ -167,14 +146,11 @@ func TestLoadingClearsTheStaleCover(t *testing.T) {
 		if after.albumArtSendN != 0 {
 			t.Errorf("%s: the cover is still queued for transmit while loading", tc.name)
 		}
-		// And the escape that removes it is emitted, on a terminal
-		// that has images at all.
 		if esc := after.clearCoverImage(); coverartKitty() && !strings.Contains(esc, "\x1b_G") {
 			t.Errorf("%s: no kitty delete emitted: %q", tc.name, esc)
 		}
 	}
 
-	// When the page arrives, the cover is owed a transmit again.
 	nm, _ := fromQueue.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'A'}})
 	loading := nm.(Model)
 	done := ArtistLoadedMsg{
@@ -190,6 +166,4 @@ func TestLoadingClearsTheStaleCover(t *testing.T) {
 	}
 }
 
-// coverartKitty reports whether this terminal draws images at all; the
-// delete escape is empty without one.
 func coverartKitty() bool { return coverart.KittySupported() }

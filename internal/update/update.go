@@ -1,5 +1,3 @@
-// Package update finds ytmgo's latest release, for both apps, and
-// fetches the Windows installer from it.
 package update
 
 import (
@@ -15,15 +13,11 @@ import (
 	"time"
 )
 
-// releases is a var so the tests can point it at a server of their own.
 var releases = "https://github.com/anas1412/ytmgo/releases"
 
-// Latest is the latest release's tag, "v1.6.0", read from where
-// /releases/latest redirects: no API, no key, no rate limit.
 func Latest() (string, error) {
 	client := &http.Client{
-		Timeout: 10 * time.Second,
-		// The Location header is the answer; following it is not needed.
+		Timeout:       10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	resp, err := client.Get(releases + "/latest")
@@ -35,21 +29,15 @@ func Latest() (string, error) {
 	if resp.StatusCode != http.StatusFound && resp.StatusCode != http.StatusMovedPermanently || loc == "" {
 		return "", fmt.Errorf("latest release: %s", resp.Status)
 	}
-	return path.Base(loc), nil // ".../tag/v1.6.0" → "v1.6.0"
+	return path.Base(loc), nil
 }
 
-// Newer reports whether latest is a version to update to from current.
-// A local build ("dev") never is.
 func Newer(current, latest string) bool {
 	return current != "dev" && current != "" && latest != "" && latest != current
 }
 
-// Installer is the release's Windows installer.
 const Installer = "ytmgo-gui-setup.exe"
 
-// FetchInstaller downloads tag's installer into dir and checks it
-// against the checksum published beside it, reporting progress as a
-// fraction. It returns the installer's path.
 func FetchInstaller(tag, dir string, progress func(float64)) (string, error) {
 	base := releases + "/download/" + tag + "/" + Installer
 	client := &http.Client{Timeout: 10 * time.Minute}
@@ -96,7 +84,6 @@ func FetchInstaller(tag, dir string, progress func(float64)) (string, error) {
 	return dst, nil
 }
 
-// counter reports how much of the download has arrived.
 type counter struct {
 	r        io.Reader
 	n, total int64

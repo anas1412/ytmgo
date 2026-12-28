@@ -11,10 +11,6 @@ import (
 	"ytmgo/internal/ytmusic"
 )
 
-// Artists followed and albums liked: b (bookmark) on an artist's page
-// or an album's, kept in saved_items with the GUI, and listed on the
-// Favs page's Artists and Albums tabs (2 again steps through them).
-
 const (
 	favSongs = iota
 	favArtists
@@ -23,8 +19,6 @@ const (
 
 var favTabNames = []string{"Songs", "Artists", "Albums"}
 
-// savedList is what the Favs page's tab lists, when it is Artists or
-// Albums.
 func (m Model) savedList() []db.Saved {
 	switch m.favTab {
 	case favArtists:
@@ -61,9 +55,6 @@ func (m *Model) reloadSaved() {
 	m.clampSavedOffset()
 }
 
-// toggleSavedAction is b: on an album's page it likes or unlikes the
-// album, on an artist's it follows or unfollows them; on the Favs
-// page's Artists or Albums tab it lets go of the one selected.
 func (m *Model) toggleSavedAction() tea.Cmd {
 	var s db.Saved
 	switch {
@@ -111,14 +102,11 @@ func (m *Model) toggleSavedAction() tea.Cmd {
 	return nil
 }
 
-// switchFavTab is 2 pressed again on the Favs page.
 func (m *Model) switchFavTab(step int) {
 	m.favTab = (m.favTab + step + len(favTabNames)) % len(favTabNames)
 	m.savedCursor, m.savedOffset = 0, 0
 }
 
-// openSavedSelected is Enter on the Artists or Albums tab: the page
-// opens where pages open, on the Stream page.
 func (m *Model) openSavedSelected() tea.Cmd {
 	list := m.savedList()
 	if m.savedCursor < 0 || m.savedCursor >= len(list) {
@@ -157,8 +145,6 @@ func (m *Model) clampSavedOffset() {
 	m.savedOffset = max(0, m.savedOffset)
 }
 
-// favTabsLine is the Favs page's tab row: the one shown bright, the
-// others dim, with how many each holds.
 func (m Model) favTabsLine(width int) string {
 	counts := []int{len(m.favorites), len(m.savedArtists), len(m.savedAlbums)}
 	var parts []string
@@ -173,8 +159,6 @@ func (m Model) favTabsLine(width int) string {
 	return truncate(strings.Join(parts, styleTextDim.Render("  ·  "))+styleTextDim.Render("   2 switch"), width)
 }
 
-// renderSaved lists the Artists or Albums tab: Enter opens one, b
-// lets it go.
 func (m Model) renderSaved(width, height int) string {
 	list := m.savedList()
 	rowW := max(1, width-2)
@@ -211,7 +195,6 @@ func (m Model) renderSaved(width, height int) string {
 	return result
 }
 
-// savedHint is what the album or artist page header says about b.
 func (m Model) savedHint() string {
 	switch {
 	case m.openAlbum != nil && m.isSaved("album", m.openAlbum.BrowseID):

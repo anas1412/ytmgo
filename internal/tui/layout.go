@@ -6,14 +6,6 @@ import (
 	"ytmgo/internal/proc"
 )
 
-// ensurePlayer creates the player if it doesn't exist yet.
-//
-// A fresh player starts at its own default level, so the saved volume
-// has to be handed over here — before the first Play spawns mpv, which
-// takes its starting --volume from the player's own field. Without this
-// the bar showed the saved level while mpv played at its default, and
-// only pressing +/- (which does reach the player) brought the two into
-// line.
 func (m *Model) ensurePlayer() {
 	if m.player == nil {
 		m.player = player.New()
@@ -21,67 +13,32 @@ func (m *Model) ensurePlayer() {
 	}
 }
 
-// ensureDownloader creates the downloader if it doesn't exist yet.
 func (m *Model) ensureDownloader() {
 	if m.downloader == nil {
 		m.downloader = downloader.New(m.downloadDir(), m.settings.DownloadFormat)
 	}
 }
 
-// downloadDir returns the directory where downloaded tracks are stored.
-// The resolution logic lives in the settings package so the CLI
-// subcommands write to the same place.
 func (m *Model) downloadDir() string {
 	return m.settings.ResolveDownloadDir()
 }
 
-// openInOS opens the given path or URL with the system's default handler
-// — file manager for a directory, browser for a link.
 func openInOS(path string) error {
 	return proc.Open(path)
 }
 
-// panelHeight returns how many terminal lines the panel area occupies.
-// Total layout: header(1) + panels(h) + player(6) + status(1) + help(1).
-// lipgloss Height(N) renders N+2 lines (border adds 2), so panels(h) actually
-// consumes h+2 lines. To keep the total exactly m.height, we subtract 2.
-// The player box is six lines: border, title row, album row, controls
-// row, progress row, border — four content rows, so the cover art on
-// its left is album-strip size and the seek bar gets a line to itself.
 func (m Model) panelHeight() int {
-	// Fixed overhead: header(1) + status(1) + player(6) + help(1) + border(2) = 11
 	overhead := 11
 	h := max(m.height-overhead, 1)
 	return h
 }
 
-// visibleItems returns how many list rows fit in the search-results / library
-// panel. Must stay in sync with renderSearchResults / renderLibrary, which
-// receive height = panelHeight - 3 and then compute
-// maxItems = (height - 1) / 2 = (panelHeight - 4) / 2.
 func (m Model) visibleItems() int {
 	resultsH, npH := m.leftPanelSplit()
-	// Closed: the panel is rendered with content height panelHeight-3,
-	// showing (h-1)/2 two-line rows. Open: the results sub-panel gets
-	// resultsH content rows on the same basis.
 	h := m.panelHeight() - 2
 	if npH > 0 {
 		h = resultsH
 	}
-	// Mirrors what the renderers actually fit, which is not one rule:
-	//
-	//   album tracks and an artist's songs — a header strip, then rows
-	//   of one line each (renderAlbumTracks: height-albumStripRows-1)
-	//
-	//   an artist's releases — the same strip, then rows of two lines
-	//   (renderAlbums: (height-1-strip)/2)
-	//
-	//   everything else — two-line rows, no strip
-	//
-	// Getting this wrong does not misdraw anything; it breaks scrolling,
-	// because the clamp decides the cursor is still on screen when it
-	// has run off the bottom. That is what the artist page did: it was
-	// measured as a plain two-line list, strip and all.
 	if m.activePage == PageStream {
 		strip := 0
 		if m.openAlbum != nil || m.openArtist != nil {
@@ -100,11 +57,6 @@ func (m Model) visibleItems() int {
 	return n
 }
 
-// rightPanelSplit divides the right column between the queue (top) and
-// the lyrics pane (bottom). Lyrics take the slot the downloads panel
-// used to hold — downloads live on their own page now — and the queue
-// keeps the whole column while the lyrics are off. renderPanels and the
-// mouse hit-testing both derive from this, so they can never disagree.
 func (m Model) rightPanelSplit() (queueContentH, lyricsContentH int) {
 	if !m.lyricsVisible() {
 		return m.panelHeight() - 2, 0
@@ -117,20 +69,13 @@ func (m Model) rightPanelSplit() (queueContentH, lyricsContentH int) {
 	return total - lyricsContentH, lyricsContentH
 }
 
-// albumStripRows is the header strip above an open album's tracklist:
-// the cover on the left at album-page size, title and stats beside it,
-// and a separating blank line.
 const (
 	albumStripRows   = 5
 	albumArtSlotCols = 10
 )
 
-// Both columns split at the same ratio and the same minimums, so the
-// visualizer and the lyrics pane are the same height and their top
-// borders line up across the screen. Divergent values put the two
-// dividers at different heights, which read as a mistake.
 const (
-	bottomPaneRatio = 30 // percent of the splittable rows
+	bottomPaneRatio = 30
 	bottomPaneMin   = 6
 	topPaneMin      = 7
 )
@@ -140,43 +85,28 @@ const (
 	queueMinRows  = topPaneMin
 )
 
-// lyricsFits reports whether the right column can hold both the queue
-// and a usable lyrics pane.
 func (m Model) lyricsFits() bool {
 	return m.panelHeight()-4 >= lyricsMinRows+queueMinRows
 }
 
-// lyricsVisible mirrors npVisible: the user's toggle, gated by the page
-// and by the terminal being tall enough.
 func (m Model) lyricsVisible() bool {
 	return m.lyricsOn && m.activePage != PageSettings && m.lyricsFits()
 }
 
-// Minimum content rows each half of the left column needs to stay
-// usable. Below this the now-playing panel refuses to open rather than
-// crushing the results list into two or three visible items.
 const (
 	npMinRows      = bottomPaneMin
 	resultsMinRows = topPaneMin
 )
 
-// leftPanelSplit returns the Height() values for the results panel and
-// the now-playing sub-panel beneath it, mirroring rightPanelSplit. A
-// zero second value means the column is one full-height panel — either
-// the panel is closed, or the terminal is too short to split.
 func (m Model) leftPanelSplit() (resultsH, npH int) {
 	full := m.panelHeight() - 2
 	if !m.npVisible() {
 		return full, 0
 	}
-	// Two stacked sub-panels cost 4 lines of chrome — each box is its
-	// content plus a title-bearing top border and a bottom border.
 	total := m.panelHeight() - 4
 	if total < npMinRows+resultsMinRows {
 		return full, 0
 	}
-	// Same ratio and minimums as the lyrics pane opposite, so the two
-	// bottom panels are one height and their borders align.
 	npH = max(total*bottomPaneRatio/100, bottomPaneMin)
 	if total-npH < topPaneMin {
 		npH = total - topPaneMin
@@ -184,25 +114,16 @@ func (m Model) leftPanelSplit() (resultsH, npH int) {
 	return total - npH, npH
 }
 
-// npFits reports whether the terminal is tall enough to open the
-// now-playing panel.
 func (m Model) npFits() bool {
 	return m.panelHeight()-4 >= npMinRows+resultsMinRows
 }
 
-// queueVisibleItems returns how many list rows fit in the queue
-// sub-panel. Must mirror renderQueue, which receives the queue content
-// height and shows (height - 1) / 2 two-line rows.
 func (m Model) queueVisibleItems() int {
 	qh, _ := m.rightPanelSplit()
 	n := max((qh-1)/2, 1)
 	return n
 }
 
-// settingsVisibleItems returns how many settings items fit in the
-// visible area. Rows are not a fixed height — a long description wraps
-// — so this asks the renderer's own builder rather than dividing by a
-// constant that would drift the moment a description got longer.
 func (m Model) settingsVisibleItems() int {
 	contentH := m.panelHeight() - 3
 	vis := m.settingsFit(m.settingsInnerWidth(), contentH-2) - m.settingsOffset
@@ -212,16 +133,11 @@ func (m Model) settingsVisibleItems() int {
 	return vis
 }
 
-// settingsInnerWidth is the width one settings row is laid out in,
-// derived exactly as renderSettingsPanels derives it.
 func (m Model) settingsInnerWidth() int {
 	panelWidth := max((m.width-2)/2-2, 10)
 	return max(1, panelWidth-2)
 }
 
-// ─── Clamp functions ─────────────────────────────────────────────────
-
-// clampSearchOffset adjusts searchOffset so the cursor is visible.
 func (m *Model) clampSearchOffset() {
 	vis := m.visibleItems()
 	if m.searchCursor < m.searchOffset {
@@ -232,7 +148,6 @@ func (m *Model) clampSearchOffset() {
 	}
 }
 
-// clampLibraryOffset adjusts libraryOffset so the cursor is visible.
 func (m *Model) clampLibraryOffset() {
 	vis := m.visibleItems()
 	n := len(m.filteredLibrary())
@@ -255,7 +170,6 @@ func (m *Model) clampLibraryOffset() {
 	}
 }
 
-// clampFavoritesOffset adjusts favOffset so the cursor is visible.
 func (m *Model) clampFavoritesOffset() {
 	vis := m.visibleItems()
 	n := len(m.favorites)
@@ -278,7 +192,6 @@ func (m *Model) clampFavoritesOffset() {
 	}
 }
 
-// clampHistoryOffset adjusts historyOffset so the cursor is visible.
 func (m *Model) clampHistoryOffset() {
 	vis := m.visibleItems()
 	n := len(m.history)
@@ -301,7 +214,6 @@ func (m *Model) clampHistoryOffset() {
 	}
 }
 
-// clampQueueOffset adjusts queueOffset so the cursor is visible.
 func (m *Model) clampQueueOffset() {
 	vis := m.queueVisibleItems()
 	n := m.queue.Len()
@@ -324,7 +236,6 @@ func (m *Model) clampQueueOffset() {
 	}
 }
 
-// clampSettingsOffset adjusts settingsOffset so the cursor is visible.
 func (m *Model) clampSettingsOffset() {
 	vis := m.settingsVisibleItems()
 	maxItem := len(settingDefs) - 1
@@ -343,8 +254,6 @@ func (m *Model) clampSettingsOffset() {
 	}
 }
 
-// moveCursorToEdge jumps the focused list's cursor to its first or
-// last item (vim-style g / G).
 func (m *Model) moveCursorToEdge(bottom bool) {
 	pick := func(n int) int {
 		if bottom {
@@ -386,8 +295,6 @@ func (m *Model) moveCursorToEdge(bottom bool) {
 			m.clampLibraryOffset()
 		}
 	default:
-		// Stream page: the active list is results, albums, or an open
-		// album's tracks — streamListLen knows which one owns the cursor.
 		if n := m.streamListLen(); n > 0 {
 			m.searchCursor = pick(n)
 			m.clampSearchOffset()
@@ -395,9 +302,6 @@ func (m *Model) moveCursorToEdge(bottom bool) {
 	}
 }
 
-// ─── Page navigation ─────────────────────────────────────────────────
-
-// switchPage transitions to a new page and resets page-local state.
 func (m *Model) switchPage(page Page) {
 	m.activePage = page
 	m.searchFocused = false
@@ -454,7 +358,6 @@ func (m *Model) switchPage(page Page) {
 	}
 }
 
-// startSettingsEdit prepares the inline text input for editing a string setting.
 func (m *Model) startSettingsEdit() {
 	m.settingsEditField = true
 	current := ""

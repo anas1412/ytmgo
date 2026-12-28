@@ -12,12 +12,8 @@ import (
 	"time"
 )
 
-// Cancelling has to take the children down too: yt-dlp's ffmpeg is a
-// grandchild of ytmgo, and a plain Process.Kill would leave it running.
 func TestCancelKillsGrandchild(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	// The shell starts a sleep in the background, prints its pid, and
-	// waits on it: the sleep is the grandchild.
 	cmd := CommandContext(ctx, "sh", "-c", "sleep 30 & echo $!; wait")
 	out, err := cmd.StdoutPipe()
 	if err != nil {
@@ -38,8 +34,6 @@ func TestCancelKillsGrandchild(t *testing.T) {
 	cancel()
 	cmd.Wait()
 
-	// The sleep is reparented and reaped once it dies, so poll for it
-	// to stop existing rather than expecting it gone at once.
 	deadline := time.Now().Add(5 * time.Second)
 	for syscall.Kill(pid, 0) == nil {
 		if time.Now().After(deadline) {

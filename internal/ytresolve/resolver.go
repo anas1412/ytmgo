@@ -1,6 +1,3 @@
-// Package ytresolve resolves YouTube video URLs from artist + title metadata
-// using yt-dlp's search functionality. It is the bridge between TIDAL metadata
-// (artist, title) and YouTube streaming URLs for mpv playback.
 package ytresolve
 
 import (
@@ -15,12 +12,8 @@ import (
 	"ytmgo/internal/proc"
 )
 
-// resolveTimeout bounds one yt-dlp search. Without it a wedged yt-dlp
-// (network black hole, YouTube throttling) hangs the resolve forever
-// and survives app exit as an orphan.
 const resolveTimeout = 60 * time.Second
 
-// Result is a single YouTube search result from yt-dlp's --dump-json output.
 type Result struct {
 	ID         string  `json:"id"`
 	Title      string  `json:"title"`
@@ -30,13 +23,6 @@ type Result struct {
 	Channel    string  `json:"channel"`
 }
 
-// Resolve searches YouTube for the given artist and title, and returns the
-// first matching video's Result.
-//
-// It runs: yt-dlp --flat-playlist --dump-json "ytsearch1:{artist} - {title}"
-//
-// --flat-playlist avoids extracting full video info (fast metadata-only),
-// --dump-json prints JSON to stdout for parsing.
 func Resolve(artist, title string) (*Result, error) {
 	query := fmt.Sprintf("%s - %s", artist, strings.TrimSpace(title))
 	args := []string{
@@ -71,8 +57,6 @@ func Resolve(artist, title string) (*Result, error) {
 	return &result, nil
 }
 
-// ResolveURL searches YouTube for the given artist and title, and returns the
-// first matching video's webpage URL. This is a convenience wrapper around Resolve.
 func ResolveURL(artist, title string) (string, error) {
 	r, err := Resolve(artist, title)
 	if err != nil {
@@ -84,14 +68,6 @@ func ResolveURL(artist, title string) (string, error) {
 	return r.WebpageURL, nil
 }
 
-// StreamURL returns a direct audio stream for a watch URL, for a player
-// that cannot resolve YouTube pages itself — the GUI's <audio> element,
-// where mpv would run yt-dlp through its own hook.
-//
-// It runs: yt-dlp -f bestaudio --get-url --no-playlist {watchURL}
-//
-// The URL it returns expires after some hours, so it is fetched when a
-// track starts, not stored.
 func StreamURL(watchURL string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), resolveTimeout)
 	defer cancel()
@@ -107,7 +83,6 @@ func StreamURL(watchURL string) (string, error) {
 		}
 		return "", fmt.Errorf("yt-dlp could not open the track: %w", err)
 	}
-	// One line per format requested; bestaudio is one.
 	url, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
 	if !strings.HasPrefix(url, "http") {
 		return "", fmt.Errorf("yt-dlp returned no stream for %s", watchURL)

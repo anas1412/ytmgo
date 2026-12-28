@@ -9,7 +9,6 @@ import (
 	"ytmgo/internal/search"
 )
 
-// pressPl is pressKeys with enter and esc as the keys they are.
 func pressPl(m Model, keys ...string) Model {
 	for _, k := range keys {
 		msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
@@ -22,7 +21,7 @@ func pressPl(m Model, keys ...string) Model {
 			msg = tea.KeyMsg{Type: tea.KeyDown}
 		}
 		nm, _ := m.handleKey(msg)
-		if pm, ok := nm.(*Model); ok { // what a confirmation returns
+		if pm, ok := nm.(*Model); ok {
 			nm = *pm
 		}
 		m = nm.(Model)
@@ -30,9 +29,6 @@ func pressPl(m Model, keys ...string) Model {
 	return m
 }
 
-// M saves a pasted playlist under its name; m adds a song to it, once;
-// page 6 lists it, Enter opens it, d takes a song out, esc steps back,
-// and d then deletes the playlist after asking.
 func TestPlaylists(t *testing.T) {
 	m := worstCaseModel(t, 150, 40)
 	if m.db == nil {

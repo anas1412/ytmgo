@@ -18,8 +18,6 @@ func pressKeys(m Model, keys ...string) Model {
 	return m
 }
 
-// b likes the album on screen, and again unlikes it; the header says
-// which, and the Favs page's Albums tab lists it.
 func TestLikeAnAlbum(t *testing.T) {
 	m := worstCaseModel(t, 150, 40)
 	if m.db == nil {
@@ -46,14 +44,12 @@ func TestLikeAnAlbum(t *testing.T) {
 	if out := m.renderFavorites(80, 20); !strings.Contains(out, "Discovery") || !strings.Contains(out, "Albums 1") {
 		t.Errorf("drawn as:\n%s", out)
 	}
-	// b on the tab lets it go.
 	m = pressKeys(m, "b")
 	if len(m.savedAlbums) != 0 {
 		t.Errorf("still liked: %+v", m.savedAlbums)
 	}
 }
 
-// Following an artist, then Enter on the Artists tab opens their page.
 func TestFollowedArtistOpens(t *testing.T) {
 	m := worstCaseModel(t, 150, 40)
 	if m.db == nil {
@@ -75,7 +71,6 @@ func TestFollowedArtistOpens(t *testing.T) {
 	}
 }
 
-// 2 opens Favs on Songs; 2 again steps to Artists, Albums, and back.
 func TestTwoAgainStepsFavTabs(t *testing.T) {
 	m := worstCaseModel(t, 150, 40)
 	m.activePage = PageStream

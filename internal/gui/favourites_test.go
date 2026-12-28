@@ -18,8 +18,6 @@ func favApp() (*App, *[][]string) {
 	}}, &saved
 }
 
-// As the TUI's f: a new favourite goes to the top, the same song again
-// takes it out, and every change is saved whole.
 func TestToggleFavourite(t *testing.T) {
 	a, saved := favApp()
 	a.ToggleFavourite(tr("a"))
@@ -37,8 +35,6 @@ func TestToggleFavourite(t *testing.T) {
 	}
 }
 
-// What the page is handed is a copy: changing it must not change the
-// list Go keeps.
 func TestFavouritesAreACopy(t *testing.T) {
 	a, _ := favApp()
 	a.ToggleFavourite(tr("a"))

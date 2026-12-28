@@ -15,9 +15,6 @@ import (
 	"github.com/muesli/termenv"
 )
 
-// TestCaptureFrame renders one realistic frame to a file, for the
-// screenshot on the README and the site. Skipped unless YTMGO_CAPTURE
-// names an output path.
 func TestCaptureFrame(t *testing.T) {
 	out := os.Getenv("YTMGO_CAPTURE")
 	if out == "" {
@@ -32,8 +29,8 @@ func TestCaptureFrame(t *testing.T) {
 	m.queue.Clear()
 	m.activePage = PageStream
 	m.activePanel = PanelSearch
-	m.searchFocused = false      // the cursor row is only highlighted when the list has focus
-	m.settings.ShowHints = false // a clean frame: the hints are for using it, not for looking at it
+	m.searchFocused = false
+	m.settings.ShowHints = false
 	version.Version = "v1.1.1"
 
 	msg := openArtistCmd("UCRr1xG_2WIDs18a6cIiCxeA", m.artistSeq+1)()
@@ -42,7 +39,6 @@ func TestCaptureFrame(t *testing.T) {
 	m = nm.(Model)
 	m.searchCursor = 0
 
-	// A real queue, from the artist's own songs.
 	for i, r := range m.artistSongs {
 		if i >= 8 {
 			break
@@ -55,7 +51,6 @@ func TestCaptureFrame(t *testing.T) {
 	m.duration = 337
 	m.volume = 80
 
-	// Load the artist photo so the strip is not an empty box.
 	if cmd := loadAlbumArtCmd(m.artistArtURL, m.albumSeq); cmd != nil {
 		if art, ok := cmd().(AlbumArtLoadedMsg); ok && art.Err == nil {
 			m.albumArtImg = art.Img
@@ -71,7 +66,6 @@ func TestCaptureFrame(t *testing.T) {
 	nm, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
 	m = nm.(Model)
 
-	// Real lyrics, rather than a spinner.
 	if cur, ok := m.queue.Current(); ok {
 		m.lyricsSeq++
 		if msg := fetchLyricsCmd(cur, m.lyricsSeq, nil)(); msg != nil {
@@ -80,10 +74,6 @@ func TestCaptureFrame(t *testing.T) {
 		}
 	}
 
-	// A solid sentinel rather than no image: dropping the art changes
-	// the layout (the text beside it shifts left when there is nothing
-	// to inset past), so a diff would flag half the strip. Same size,
-	// one colour — the art rectangles are then exactly the magenta.
 	if os.Getenv("YTMGO_CAPTURE_NOART") != "" {
 		fill := func(src image.Image) image.Image {
 			if src == nil {
@@ -98,18 +88,10 @@ func TestCaptureFrame(t *testing.T) {
 		m.coverImg = fill(m.coverImg)
 	}
 
-	// Set the profile last: the helpers above touch it, and a frame
-	// rendered under the default (no TTY under `go test`) downsamples
-	// the accent to basic ANSI, which is what made the cursor row come
-	// out dark-on-dark.
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	termenv.SetDefaultOutput(termenv.NewOutput(os.Stdout, termenv.WithProfile(termenv.TrueColor)))
-	ApplyTheme("tokyo-night") // rebuild the package styles under that profile
+	ApplyTheme("tokyo-night")
 
-	// The art rectangles get the real covers composited in afterwards
-	// at full resolution — half-blocks are ten pixels wide, which is
-	// what a terminal without the kitty graphics protocol is stuck
-	// with, not what the app looks like in one that has it.
 	if u := os.Getenv("YTMGO_CAPTURE_URLS"); u != "" {
 		_ = os.WriteFile(u, []byte(m.albumArtURL+"\n"+m.coverURL+"\n"), 0o644)
 	}

@@ -392,6 +392,7 @@ Tab cycles focus through: search input → result list → queue panel → searc
 - [LRCLIB](https://lrclib.net) — Synced lyrics (keyless)
 - [godbus](https://github.com/godbus/dbus) — MPRIS media-key integration
 - [modernc.org/sqlite](https://modernc.org/sqlite) — Embedded SQLite (no CGO)
+- [Lucide](https://lucide.dev) — Icons on the docs site, © Lucide Icons and Contributors ([ISC License](https://lucide.dev/license))
 
 ---
 

@@ -26,8 +26,6 @@ func TestAlbumStem(t *testing.T) {
 	}
 }
 
-// The cases the CLI's own copy of this was tested with, before the CLI,
-// the TUI and the GUI came to share it.
 func TestSafeSegment(t *testing.T) {
 	cases := map[string]string{
 		"Mild High Club - Timeline": "Mild High Club - Timeline",

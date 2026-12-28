@@ -6,13 +6,6 @@ import (
 	"ytmgo/internal/ytmusic"
 )
 
-// TestRecommendationsStayRelated: recommendations are seeded from what
-// has been played and there is no filler. A trending-search fallback
-// used to pad short results, which put a globally charting track at the
-// end of a queue of game soundtrack — the radio was fine, it just came
-// up short once the tracks already played were filtered out.
-//
-// Hits the real endpoints, like the ytmusic live tests.
 func TestRecommendationsStayRelated(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -24,9 +17,6 @@ func TestRecommendationsStayRelated(t *testing.T) {
 	}
 	seed := hits[0].VideoID
 
-	// Autoplay's case: one track wanted, seeded with what just played.
-	// The radio opens with that track's neighbours, which are exactly
-	// what gets filtered out, so asking for only `limit` left nothing.
 	for range 3 {
 		recs, err := FetchRecommendations(1, []string{seed})
 		if err != nil {
@@ -41,9 +31,6 @@ func TestRecommendationsStayRelated(t *testing.T) {
 	}
 }
 
-// TestNoSeedsMeansNoRecommendations: with nothing played there is
-// nothing to recommend from, and the answer is none rather than
-// whatever happens to be charting.
 func TestNoSeedsMeansNoRecommendations(t *testing.T) {
 	got, err := FetchRecommendations(10, nil)
 	if err != nil {
@@ -55,8 +42,6 @@ func TestNoSeedsMeansNoRecommendations(t *testing.T) {
 	}
 }
 
-// Seeds come newest first, unique, only real video ids, and no more than
-// asked for: a TIDAL number or a file path cannot seed a radio.
 func TestSeeds(t *testing.T) {
 	ids := []string{"dQw4w9WgXcQ", "/home/me/Music/a.mp3", "dQw4w9WgXcQ", "123456", "9bZkp7q19f0", "kJQP7kiw5Fk", "OPf0YbXqDm0", "JGwWNGJdvx8"}
 	got := Seeds(ids, 4)

@@ -26,7 +26,6 @@ func TestPlaylists(t *testing.T) {
 		t.Errorf("summary %+v", c)
 	}
 
-	// Changing a playlist brings it to the top.
 	if err := d.SetPlaylistTracks(chill, []queue.Track{{ID: "b"}, {ID: "a"}, {ID: "c", AlbumBrowseID: "MPREb_c"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +57,6 @@ func TestPlaylists(t *testing.T) {
 	}
 }
 
-// Covers: four different ones at most, in order, none without.
 func TestCovers(t *testing.T) {
 	ts := []queue.Track{{CoverURL: "a"}, {CoverURL: "a"}, {}, {CoverURL: "b"}, {CoverURL: "c"}, {CoverURL: "d"}, {CoverURL: "e"}}
 	if got := Covers(ts); !slices.Equal(got, []string{"a", "b", "c", "d"}) {

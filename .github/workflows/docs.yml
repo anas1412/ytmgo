@@ -1,11 +1,5 @@
 name: docs
 
-# Builds the VitePress site and publishes it to GitHub Pages.
-#
-# Pages must be set to "GitHub Actions" as its source for this to be the
-# thing that gets served — with the older "deploy from a branch" setting
-# the repo root is published instead and this workflow's output is
-# ignored.
 on:
   push:
     branches: [main]
@@ -21,7 +15,6 @@ permissions:
   pages: write
   id-token: write
 
-# Never cancel a deploy half-way; queue instead.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -32,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # lastUpdated reads git history
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:

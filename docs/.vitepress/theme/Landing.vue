@@ -7,12 +7,8 @@ const version = ref<string | null>(null)
 const copied = ref(false)
 
 const RELEASE = 'https://github.com/anas1412/ytmgo/releases/latest/download'
-// The site serves the installer itself (docs/public/install.sh): a shorter
-// address than the repository's raw file, which the app's updater uses too.
 const INSTALL = 'curl -fsSL https://anas1412.github.io/ytmgo/install.sh | bash'
 
-// The command with a break allowed after each slash, so it wraps between
-// path parts and never mid-word. It is a constant, so v-html is safe.
 const installHtml = INSTALL.replace(/\/(?=[^/])/g, '/<wbr>')
 
 async function copy() {
@@ -21,12 +17,9 @@ async function copy() {
     copied.value = true
     setTimeout(() => (copied.value = false), 1800)
   } catch {
-    // Clipboard blocked: the command is selectable text, copy it by hand.
   }
 }
 
-// The two loops are silent and start by themselves; a click pauses one,
-// and both stay still for readers who ask for less motion.
 function toggleLoop(e: Event) {
   const v = e.currentTarget as HTMLVideoElement
   v.paused ? v.play() : v.pause()
@@ -39,8 +32,6 @@ onMounted(() => {
     document.querySelectorAll<HTMLVideoElement>('.lp video').forEach((v) => v.pause())
 })
 
-// Lucide (lucide.dev, ISC), inlined as the rest of the site does: no
-// third-party request per visitor.
 const features = [
   {
     title: 'Search with no key',
@@ -89,7 +80,6 @@ const features = [
   },
 ]
 
-// Only what is true of each app today.
 const rows: { what: string; win: string; linux: string }[] = [
   { what: 'Runs on', win: 'Windows 10 and 11', linux: 'Linux, x86_64 and arm64' },
   { what: 'You use it with', win: 'Mouse, with keyboard shortcuts', linux: 'Keyboard first, with full mouse support' },
@@ -105,7 +95,6 @@ const rows: { what: string; win: string; linux: string }[] = [
 
 <template>
   <div class="lp">
-    <!-- ── Hero ─────────────────────────────────────────────────────── -->
     <section class="hero">
       <div class="hero-text">
         <h1>YouTube Music, without the browser.</h1>
@@ -146,7 +135,6 @@ const rows: { what: string; win: string; linux: string }[] = [
       </div>
     </section>
 
-    <!-- ── The two apps ─────────────────────────────────────────────── -->
     <section id="download" class="apps" aria-labelledby="apps-title">
       <h2 id="apps-title">Download</h2>
       <p class="section-lede">A desktop app for Windows, and a terminal app for Linux.</p>
@@ -204,7 +192,6 @@ const rows: { what: string; win: string; linux: string }[] = [
       </div>
     </section>
 
-    <!-- ── What it does ─────────────────────────────────────────────── -->
     <section class="features" aria-labelledby="features-title">
       <h2 id="features-title">What you get</h2>
       <p class="section-lede">The same things in both apps.</p>
@@ -217,7 +204,6 @@ const rows: { what: string; win: string; linux: string }[] = [
       </ul>
     </section>
 
-    <!-- ── Which one ────────────────────────────────────────────────── -->
     <section class="compare" aria-labelledby="compare-title">
       <h2 id="compare-title">Windows app or terminal app</h2>
       <div class="table-wrap">
@@ -240,7 +226,6 @@ const rows: { what: string; win: string; linux: string }[] = [
       </div>
     </section>
 
-    <!-- ── Close ────────────────────────────────────────────────────── -->
     <section class="close">
       <h2>Free, and yours to read.</h2>
       <p class="section-lede">
@@ -256,9 +241,6 @@ const rows: { what: string; win: string; linux: string }[] = [
 </template>
 
 <style>
-/* The page's own tokens, over VitePress's, so light and dark both work.
-   Violet is the brand; mint marks what is ready to use, as it does in
-   the apps themselves. */
 .lp {
   --lp-line: var(--vp-c-divider);
   --lp-soft: var(--vp-c-bg-soft);
@@ -303,7 +285,6 @@ const rows: { what: string; win: string; linux: string }[] = [
   line-height: 1.6;
 }
 
-/* ── Buttons and the install command ─────────────────────────────── */
 .lp .btn {
   display: inline-flex;
   align-items: center;
@@ -361,7 +342,6 @@ const rows: { what: string; win: string; linux: string }[] = [
 .lp .cmd code {
   flex: 1;
   min-width: 0;
-  /* Shown whole, wrapping where it must, rather than scrolled. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding: 8px 0;
@@ -388,7 +368,6 @@ const rows: { what: string; win: string; linux: string }[] = [
   filter: brightness(1.1);
 }
 
-/* ── Hero ─────────────────────────────────────────────────────────── */
 .lp .hero {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
@@ -424,7 +403,6 @@ const rows: { what: string; win: string; linux: string }[] = [
 
 .lp .hero-media {
   position: relative;
-  /* Room under the big window for the terminal to overlap it. */
   padding-bottom: 12%;
 }
 .lp .shot {
@@ -444,7 +422,6 @@ const rows: { what: string; win: string; linux: string }[] = [
   width: 54%;
 }
 
-/* ── The two apps ─────────────────────────────────────────────────── */
 .lp .app-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -460,7 +437,6 @@ const rows: { what: string; win: string; linux: string }[] = [
 }
 .lp .app-media {
   overflow: hidden;
-  /* 16:9, the videos' own shape, so neither is cropped. */
   aspect-ratio: 16 / 9;
   border: 1px solid var(--lp-line);
   border-radius: 12px;
@@ -504,7 +480,6 @@ const rows: { what: string; win: string; linux: string }[] = [
   align-self: stretch;
 }
 
-/* ── Features: a plain list, divided by hairlines ────────────────── */
 .lp .features ul {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -540,7 +515,6 @@ const rows: { what: string; win: string; linux: string }[] = [
   line-height: 1.65;
 }
 
-/* ── Comparison ───────────────────────────────────────────────────── */
 .lp .table-wrap {
   margin-top: 40px;
   overflow-x: auto;
@@ -595,7 +569,6 @@ const rows: { what: string; win: string; linux: string }[] = [
   clip: rect(0 0 0 0);
 }
 
-/* ── Close ────────────────────────────────────────────────────────── */
 .lp .close {
   margin-top: 112px;
   padding-top: 56px;
@@ -608,7 +581,6 @@ const rows: { what: string; win: string; linux: string }[] = [
   margin-top: 28px;
 }
 
-/* ── Narrower screens ─────────────────────────────────────────────── */
 @media (max-width: 1100px) {
   .lp .hero h1 {
     font-size: 50px;

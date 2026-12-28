@@ -37,9 +37,6 @@ func TestFindExisting(t *testing.T) {
 	}
 }
 
-// newIdle builds a downloader whose worker can never actually run
-// yt-dlp: an empty PATH makes the exec fail at once, so a job that
-// reaches the worker just fails instead of hitting the network.
 func newIdle(t *testing.T, outDir, format string) *Downloader {
 	t.Helper()
 	t.Setenv("PATH", t.TempDir())
@@ -51,8 +48,6 @@ func newIdle(t *testing.T, outDir, format string) *Downloader {
 func TestStemFor(t *testing.T) {
 	cases := []struct{ uploader, title, stem, want string }{
 		{"Mild High Club", "Homage", "", "Mild High Club - Homage"},
-		// An album track's number has to survive into the filename, or
-		// the folder stops sorting in album order.
 		{"Mild High Club", "Homage", "01 - Homage", "01 - Homage"},
 		{"AC/DC", "Back In Black", "", "AC_DC - Back In Black"},
 		{"Artist", "A/B", "03 - A/B", "03 - A_B"},
@@ -64,9 +59,6 @@ func TestStemFor(t *testing.T) {
 	}
 }
 
-// TestIsDownloadedFollowsTheFormat: switching m4a→mp3 in settings must
-// make an already-downloaded track look absent again, so it can be
-// re-fetched in the new format.
 func TestIsDownloadedFollowsTheFormat(t *testing.T) {
 	dir := t.TempDir()
 	d := newIdle(t, dir, "m4a")
@@ -82,8 +74,6 @@ func TestIsDownloadedFollowsTheFormat(t *testing.T) {
 	}
 }
 
-// TestIsDownloadedFindsRenamedFiles: the trackID in the filename is the
-// fallback for a file saved under a different artist/title spelling.
 func TestIsDownloadedFindsRenamedFiles(t *testing.T) {
 	dir := t.TempDir()
 	d := newIdle(t, dir, "m4a")
@@ -98,9 +88,6 @@ func TestIsDownloadedFindsRenamedFiles(t *testing.T) {
 	}
 }
 
-// TestEnqueueSkipsWhatIsAlreadyThere: an existing file must report
-// Skipped and create no job, or pressing x twice queues a second
-// download of a track already on disk.
 func TestEnqueueSkipsWhatIsAlreadyThere(t *testing.T) {
 	dir := t.TempDir()
 	d := newIdle(t, dir, "m4a")
@@ -126,9 +113,6 @@ func TestEnqueueSkipsWhatIsAlreadyThere(t *testing.T) {
 	}
 }
 
-// TestHasPendingJob: the guard that stops x queueing the same track
-// twice. Only pending and downloading count — a finished or failed job
-// must not block a retry.
 func TestHasPendingJob(t *testing.T) {
 	dir := t.TempDir()
 	d := newIdle(t, dir, "m4a")
@@ -138,8 +122,6 @@ func TestHasPendingJob(t *testing.T) {
 	}
 	d.Enqueue("abc", "Song", "Artist", "https://example/x", dir, "")
 
-	// The worker fails the job quickly (empty PATH), so poll for the
-	// terminal state rather than racing it.
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		jobs := d.Jobs()
@@ -160,9 +142,6 @@ func TestHasPendingJob(t *testing.T) {
 	}
 }
 
-// TestJobsAreSnapshots: the UI reads these fields every frame from
-// another goroutine, so Jobs must hand back copies rather than aliases
-// into the live jobs the worker is writing.
 func TestJobsAreSnapshots(t *testing.T) {
 	dir := t.TempDir()
 	d := newIdle(t, dir, "m4a")
@@ -178,8 +157,6 @@ func TestJobsAreSnapshots(t *testing.T) {
 	}
 }
 
-// TestProgressPatternMatchesYtDlp: the regex drives the progress bar,
-// and yt-dlp always prints a decimal.
 func TestProgressPatternMatchesYtDlp(t *testing.T) {
 	for _, c := range []struct {
 		line string

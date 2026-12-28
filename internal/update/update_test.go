@@ -20,7 +20,6 @@ func TestNewer(t *testing.T) {
 	}
 }
 
-// The installer is kept only when it matches the checksum beside it.
 func TestFetchInstallerChecksum(t *testing.T) {
 	body := []byte("MZ installer")
 	sum := sha256.Sum256(body)

@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-// A song without a cover link is looked up once, in the background;
-// later asks get the answer kept. A failure keeps nothing.
 func TestCoverForAsksOnce(t *testing.T) {
 	var asks atomic.Int32
 	fail := atomic.Bool{}

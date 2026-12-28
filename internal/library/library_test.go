@@ -39,11 +39,7 @@ func TestCleanTitle(t *testing.T) {
 	}
 }
 
-// TestScanDirUsesCache verifies that a cached entry with a matching
-// mtime skips the ffprobe call (the file here isn't real audio, so a
-// probe returns 0 while the cache value is nonzero and must win).
 func TestScanDirUsesCache(t *testing.T) {
-	// Without ffprobe nothing is cached at all, which is the point.
 	if _, err := exec.LookPath("ffprobe"); err != nil {
 		t.Skip("ffprobe not installed")
 	}
@@ -57,8 +53,6 @@ func TestScanDirUsesCache(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// First scan: no cache, file gets probed (duration 0 for garbage)
-	// and lands in updates.
 	tracks, updates, err := Scan(dir, nil, nil)
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
@@ -67,7 +61,6 @@ func TestScanDirUsesCache(t *testing.T) {
 		t.Fatalf("first scan: %d tracks, %d updates, want 1/1", len(tracks), len(updates))
 	}
 
-	// Second scan: cache hit must be used verbatim and nothing re-probed.
 	cache := DurationCache{path: {Mtime: info.ModTime().Unix(), DurationSec: 123}}
 	tracks, updates, err = Scan(dir, nil, cache)
 	if err != nil {
@@ -80,7 +73,6 @@ func TestScanDirUsesCache(t *testing.T) {
 		t.Fatalf("cached duration = %d, want 123", tracks[0].DurationSec)
 	}
 
-	// Stale mtime must force a re-probe.
 	cache[path] = CacheEntry{Mtime: info.ModTime().Unix() - 10, DurationSec: 123}
 	_, updates, err = Scan(dir, nil, cache)
 	if err != nil {
@@ -91,11 +83,6 @@ func TestScanDirUsesCache(t *testing.T) {
 	}
 }
 
-// Files with no tags are named by whose they are. ytmgo wrote its own
-// downloads as "Artist - Title", so those split; a file in the user's
-// folder could be either way round, so the whole name is the title.
-// Folders are walked recursively — album downloads sit in subfolders —
-// and .opus is audio too.
 func TestScanRulesByRoot(t *testing.T) {
 	downloads := t.TempDir()
 	mine := t.TempDir()
@@ -138,10 +125,6 @@ func TestScanRulesByRoot(t *testing.T) {
 	}
 }
 
-// Tags win over filenames wherever the file is, and they must be read
-// from every format ytmgo plays — Ogg and Opus keep theirs on the stream
-// rather than the container, which is exactly the kind of thing that
-// silently degrades to filenames.
 func TestProbeReadsTagsAcrossFormats(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")

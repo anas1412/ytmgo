@@ -9,9 +9,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// ─── Confirmation State ─────────────────────────────────────────────
-
-// confirmAction values
 const (
 	confirmNone           = ""
 	confirmClearQueue     = "clear-queue"
@@ -22,28 +19,20 @@ const (
 	confirmQuit           = "quit"
 )
 
-// isConfirming returns true when a destructive action is awaiting confirmation.
 func (m Model) isConfirming() bool {
 	return m.confirmAction != confirmNone
 }
 
-// startConfirm sets the confirmation state for a destructive action.
 func (m *Model) startConfirm(action, data string) {
 	m.confirmAction = action
 	m.confirmData = data
 }
 
-// clearConfirm resets the confirmation state.
 func (m *Model) clearConfirm() {
 	m.confirmAction = confirmNone
 	m.confirmData = ""
 }
 
-// confirmStatus renders the styled confirmation prompt shown in the status bar.
-// action and prompt are caller-styled: action is the bold white verb (e.g.
-// "Delete"), and prompt is optional extra context (a track title, an update
-// version) shown after it. The trailing "[Enter] yes  [Esc] no" hint is shared
-// by every confirmation.
 func confirmStatus(action, prompt string) string {
 	bullet := lipgloss.NewStyle().Foreground(colorWarning).Render("●")
 	enterKey := lipgloss.NewStyle().Foreground(colorAccent2).Bold(true).Render("[Enter]")
@@ -57,8 +46,6 @@ func confirmStatus(action, prompt string) string {
 	return msg + "  " + enterKey + " " + enterDesc + "  " + escKey + " " + escDesc
 }
 
-// executeConfirmedAction runs the confirmed destructive action and returns
-// the resulting model and command. Called after the user pressed the key a second time.
 func (m *Model) executeConfirmedAction() (tea.Model, tea.Cmd) {
 	action := m.confirmAction
 	m.clearConfirm()
@@ -107,7 +94,6 @@ func (m *Model) executeConfirmedAction() (tea.Model, tea.Cmd) {
 		return m, runUpdateCmd()
 
 	case confirmDeletePlaylist:
-		// Page keys skip the confirmation, so the list may be gone.
 		if m.activePage == PagePlaylists && m.plOpen == nil {
 			m.deleteSelectedPlaylist()
 		}

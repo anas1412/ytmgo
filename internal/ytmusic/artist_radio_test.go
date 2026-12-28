@@ -2,9 +2,6 @@ package ytmusic
 
 import "testing"
 
-// TestLiveRadioCarriesArtistID: recommendations come from Radio, not
-// Search, and are the first list ytmgo shows. They parse through a
-// different function, so the artist link has to be picked up there too.
 func TestLiveRadioCarriesArtistID(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")

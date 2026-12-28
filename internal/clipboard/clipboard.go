@@ -1,9 +1,3 @@
-// Package clipboard copies text to the system clipboard.
-//
-// Nothing is linked in: the clipboard belongs to the display server, and
-// every platform already ships a command that talks to it. Shelling out
-// to that command keeps ytmgo free of cgo and of a dependency that would
-// have to know about Wayland and X11 separately.
 package clipboard
 
 import (
@@ -12,14 +6,8 @@ import (
 	"strings"
 )
 
-// ErrNoTool means no clipboard command is installed. Callers should say
-// so rather than fail silently — a copy that quietly does nothing is
-// worse than one that explains itself.
 var ErrNoTool = errors.New("no clipboard tool found")
 
-// tools are tried in order. wl-copy first: a Wayland session usually
-// also answers to xclip through Xwayland, but that writes to the X11
-// clipboard, which Wayland applications never read.
 var tools = []struct {
 	bin  string
 	args []string
@@ -29,7 +17,6 @@ var tools = []struct {
 	{"xsel", []string{"--clipboard", "--input"}},
 }
 
-// Copy writes s to the system clipboard.
 func Copy(s string) error {
 	for _, t := range tools {
 		path, err := exec.LookPath(t.bin)
@@ -46,9 +33,6 @@ func Copy(s string) error {
 	return ErrNoTool
 }
 
-// InstallHint names the package that provides a clipboard tool, so a
-// missing one is a one-line fix rather than a dead end. Mirrors the
-// visualizer's hint for cava.
 func InstallHint() string {
 	for _, pm := range []struct{ bin, cmd string }{
 		{"pacman", "sudo pacman -S wl-clipboard"},

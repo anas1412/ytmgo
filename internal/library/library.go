@@ -16,41 +16,22 @@ import (
 	"ytmgo/internal/queue"
 )
 
-// Track is an alias so library tracks are compatible with the queue.
 type Track = queue.Track
 
-// CacheEntry is a cached ffprobe result for one file: its length and
-// whatever tags it carries. Empty tag fields mean the file has none.
 type CacheEntry struct {
-	Mtime       int64 // file modification time (unix seconds)
+	Mtime       int64
 	DurationSec int
 	Title       string
 	Artist      string
 	Album       string
 }
 
-// DurationCache maps a file path to its cached probe result. The name
-// predates the tags; it is the probe cache.
 type DurationCache map[string]CacheEntry
 
-// audioExts is what the scanner picks up. mpv plays all of these.
 var audioExts = map[string]bool{
 	".mp3": true, ".m4a": true, ".flac": true, ".ogg": true, ".opus": true, ".wav": true,
 }
 
-// Scan walks the downloads directory and every extra folder, recursively,
-// and returns the audio files it finds as tracks.
-//
-// Metadata comes from the file's tags when it has any. When it does not,
-// what happens depends on whose file it is. ytmgo named its own
-// downloads "Artist - Title", so reading that back is not a guess and
-// the split stays. A file from anywhere else is somebody's collection,
-// and "a - b" could be either way round: the whole filename becomes the
-// title and the artist is left blank, which is never wrong.
-//
-// Durations and tags come from the cache when the file's mtime is
-// unchanged; only new or modified files are probed. The second return
-// value holds the fresh probe results for the caller to persist.
 func Scan(downloads string, extra []string, cache DurationCache) ([]Track, DurationCache, error) {
 	var tracks []Track
 	updates := DurationCache{}
@@ -64,8 +45,6 @@ func Scan(downloads string, extra []string, cache DurationCache) ([]Track, Durat
 		isDownloads := i == 0
 		err := filepath.WalkDir(root, func(fpath string, d fs.DirEntry, err error) error {
 			if err != nil {
-				// An unreadable subfolder should cost its own contents,
-				// not the whole scan.
 				if d != nil && d.IsDir() {
 					return fs.SkipDir
 				}
@@ -75,7 +54,7 @@ func Scan(downloads string, extra []string, cache DurationCache) ([]Track, Durat
 				return nil
 			}
 			if seen[fpath] {
-				return nil // a folder listed twice, or nested inside another
+				return nil
 			}
 			seen[fpath] = true
 
@@ -88,10 +67,6 @@ func Scan(downloads string, extra []string, cache DurationCache) ([]Track, Durat
 				var ran bool
 				ce, ran = probe(fpath)
 				ce.Mtime = mtime
-				// Without ffprobe the file is not known yet, only not
-				// read: cached, it would never be read once ffprobe is
-				// there (on Windows, after the first download fetches
-				// it).
 				if ran {
 					updates[fpath] = ce
 				}
@@ -129,15 +104,7 @@ func Scan(downloads string, extra []string, cache DurationCache) ([]Track, Durat
 	return tracks, updates, nil
 }
 
-// probe asks ffprobe for the duration and the tags in one call. Tags
-// are read from the container and from the streams: MP3, M4A and FLAC
-// keep them on the container, but Ogg and Opus keep them on the stream,
-// and asking for only the first left every .opus looking untagged.
-// Keys are matched case-insensitively — Vorbis comments come back as
-// TITLE, not title. ran is false when ffprobe itself could not be run.
 func probe(path string) (ce CacheEntry, ran bool) {
-	// Through proc so a GUI on Windows does not flash a console window
-	// for every file scanned.
 	cmd := proc.CommandContext(context.Background(), deps.Path("ffprobe"),
 		"-v", "quiet",
 		"-print_format", "json",
@@ -147,7 +114,6 @@ func probe(path string) (ce CacheEntry, ran bool) {
 	out, err := cmd.Output()
 	if err != nil {
 		var exit *exec.ExitError
-		// ffprobe ran and could not read the file: that is an answer.
 		return CacheEntry{}, errors.As(err, &exit)
 	}
 	var result struct {
@@ -189,7 +155,6 @@ func probe(path string) (ce CacheEntry, ran bool) {
 	return ce, true
 }
 
-// tagValue finds key in tags regardless of case.
 func tagValue(tags map[string]string, key string) string {
 	for k, v := range tags {
 		if strings.EqualFold(k, key) {
@@ -199,26 +164,20 @@ func tagValue(tags map[string]string, key string) string {
 	return ""
 }
 
-// parseFilename tries to extract "Artist - Title" from a filename.
-// Falls back to using the whole stem as the title.
 func parseFilename(name string) (title, artist string) {
 	stem := strings.TrimSuffix(name, filepath.Ext(name))
 
-	// Try "Artist - Title" pattern (most common)
 	if idx := strings.Index(stem, " - "); idx > 0 {
 		artist = strings.TrimSpace(stem[:idx])
 		title = strings.TrimSpace(stem[idx+3:])
-		// Clean up common suffixes like (Official Video), (Lyrics), etc.
 		title = cleanTitle(title)
 		return title, artist
 	}
 
-	// Fallback: whole name is the title
 	title = cleanTitle(stem)
 	return title, ""
 }
 
-// cleanTitle removes common suffixes from video titles.
 func cleanTitle(t string) string {
 	suffixes := []string{
 		"(Official Music Video)",

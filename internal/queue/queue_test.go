@@ -31,7 +31,7 @@ func TestNextLinear(t *testing.T) {
 
 func TestNextRepeatOne(t *testing.T) {
 	q := mkQueue(2)
-	q.Next() // now at index 0
+	q.Next()
 	q.ToggleRepeat()
 	for range 3 {
 		tr, ok := q.Next()
@@ -62,7 +62,7 @@ func TestNextRepeatAllWraps(t *testing.T) {
 
 func TestPrevClampsAtStart(t *testing.T) {
 	q := mkQueue(3)
-	q.Next() // index 0
+	q.Next()
 	tr, ok := q.Prev()
 	if !ok || tr.ID != "a" {
 		t.Fatalf("Prev at start = %s ok=%v, want a", tr.ID, ok)
@@ -72,7 +72,7 @@ func TestPrevClampsAtStart(t *testing.T) {
 func TestRemoveAdjustsCurrent(t *testing.T) {
 	q := mkQueue(3)
 	q.Next()
-	q.Next() // current = index 1 ("b")
+	q.Next()
 	q.Remove(0)
 	if idx := q.CurrentIndex(); idx != 0 {
 		t.Fatalf("current after removing earlier item = %d, want 0", idx)
@@ -92,7 +92,7 @@ func TestRemoveOutOfRange(t *testing.T) {
 
 func TestMoveUpDownFollowsCurrent(t *testing.T) {
 	q := mkQueue(3)
-	q.Next() // current = 0 ("a")
+	q.Next()
 	q.MoveDown(0)
 	if idx := q.CurrentIndex(); idx != 1 {
 		t.Fatalf("current after MoveDown = %d, want 1", idx)
@@ -127,14 +127,14 @@ func TestShuffleCoversAllTracksOnce(t *testing.T) {
 
 func TestIsLastTrackAndPeekNext(t *testing.T) {
 	q := mkQueue(2)
-	q.Next() // at "a"
+	q.Next()
 	if q.IsLastTrack() {
 		t.Fatal("first of two tracks reported as last")
 	}
 	if next, ok := q.PeekNext(); !ok || next.ID != "b" {
 		t.Fatalf("PeekNext = %s ok=%v, want b", next.ID, ok)
 	}
-	q.Next() // at "b"
+	q.Next()
 	if !q.IsLastTrack() {
 		t.Fatal("last track not reported as last")
 	}
@@ -166,10 +166,6 @@ func TestPlayURLPrefersLocalFile(t *testing.T) {
 	}
 }
 
-// TestSkipMovesUnderRepeatOne: pressing next must advance even with
-// repeat-one on. Sharing Next with the end-of-track handler made the
-// next key look dead for as long as repeat-one was enabled, while prev
-// (which ignored repeat) kept working — the asymmetry users hit.
 func TestSkipMovesUnderRepeatOne(t *testing.T) {
 	q := New()
 	for _, id := range []string{"a", "b", "c"} {
@@ -178,26 +174,20 @@ func TestSkipMovesUnderRepeatOne(t *testing.T) {
 	q.SetCurrentIndex(0)
 	q.ToggleRepeat()
 
-	// End-of-track still repeats the same one.
 	if got, ok := q.Next(); !ok || got.ID != "a" {
 		t.Errorf("Next under repeat-one = %q/%v, want a/true", got.ID, ok)
 	}
-	// An explicit skip moves on.
 	if got, ok := q.Skip(); !ok || got.ID != "b" {
 		t.Errorf("Skip under repeat-one = %q/%v, want b/true", got.ID, ok)
 	}
 	if q.CurrentIndex() != 1 {
 		t.Errorf("Skip left currentIndex at %d, want 1", q.CurrentIndex())
 	}
-	// And prev comes back to where it was: the two must mirror.
 	if got, ok := q.Prev(); !ok || got.ID != "a" {
 		t.Errorf("Prev = %q/%v, want a/true", got.ID, ok)
 	}
 }
 
-// TestPrevFollowsShuffleOrder: prev walked the raw queue while next
-// walked the shuffle order, so going back in shuffle mode landed on a
-// track that had never played.
 func TestPrevFollowsShuffleOrder(t *testing.T) {
 	q := New()
 	for _, id := range []string{"a", "b", "c", "d", "e"} {
@@ -205,8 +195,6 @@ func TestPrevFollowsShuffleOrder(t *testing.T) {
 	}
 	q.SetCurrentIndex(0)
 	q.ToggleShuffle()
-	// Repeat-all so the walk never runs off the end of the shuffle
-	// order, whichever slot the starting track landed in.
 	q.ToggleRepeatAll()
 
 	var played []string
@@ -220,7 +208,6 @@ func TestPrevFollowsShuffleOrder(t *testing.T) {
 		}
 		played = append(played, t2.ID)
 	}
-	// Walking back must retrace the same path.
 	for i := len(played) - 2; i >= 0; i-- {
 		got, ok := q.Prev()
 		if !ok {
@@ -232,7 +219,6 @@ func TestPrevFollowsShuffleOrder(t *testing.T) {
 	}
 }
 
-// TestPrevWrapsWithRepeatAll mirrors Next's wraparound.
 func TestPrevWrapsWithRepeatAll(t *testing.T) {
 	q := New()
 	for _, id := range []string{"a", "b", "c"} {
@@ -240,7 +226,6 @@ func TestPrevWrapsWithRepeatAll(t *testing.T) {
 	}
 	q.SetCurrentIndex(0)
 
-	// Without repeat-all, prev at the top stays put.
 	if got, _ := q.Prev(); got.ID != "a" {
 		t.Errorf("Prev at top = %q, want a", got.ID)
 	}
@@ -259,8 +244,6 @@ func titles(q *Queue, idx []int) string {
 	return strings.Join(out, " ")
 }
 
-// Songs added come right after the one playing, in the order added;
-// with nothing playing they go at the end.
 func TestAddNext(t *testing.T) {
 	q := New()
 	for _, s := range []string{"a", "b", "c"} {
@@ -273,7 +256,6 @@ func TestAddNext(t *testing.T) {
 	if cur != 0 || titles(q, next) != "x y b c" || len(played) != 0 {
 		t.Fatalf("cur %d, next %q, played %v", cur, titles(q, next), played)
 	}
-	// Once the song changes, the next add goes right after the new one.
 	q.Next()
 	q.AddNext(Track{ID: "z", Title: "z"})
 	cur, next, played = q.Order()
@@ -282,15 +264,13 @@ func TestAddNext(t *testing.T) {
 	}
 }
 
-// Under shuffle, an added song is next in the shuffled order, not
-// dropped somewhere random.
 func TestAddNextUnderShuffle(t *testing.T) {
 	q := New()
 	for _, s := range []string{"a", "b", "c", "d", "e"} {
 		q.Add(Track{ID: s, Title: s})
 	}
 	q.ToggleShuffle()
-	q.Next() // starts somewhere in the shuffle
+	q.Next()
 	q.AddNext(Track{ID: "x", Title: "x"})
 	q.AddNext(Track{ID: "y", Title: "y"})
 	_, next, played := q.Order()
@@ -308,7 +288,6 @@ func TestAddNextUnderShuffle(t *testing.T) {
 	}
 }
 
-// With nothing playing, the whole queue is to come.
 func TestOrderNothingPlaying(t *testing.T) {
 	q := New()
 	q.Add(Track{Title: "a"})

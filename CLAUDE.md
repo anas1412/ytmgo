@@ -60,6 +60,18 @@ For multi-step tasks, state a brief plan:
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
+## 5. No Code Comments
+
+**The code is the only source of truth. Read it.**
+
+- Never write comments in code: no explanations, no doc comments, no section banners, no TODOs, no commented-out code.
+- Why: no human reads this code anymore, and an AI agent that finds comments gets lazy, reads those, and calls it a day. With none to lean on, it has to read the code itself.
+- Before you change or describe something, read the implementation, its callers and its tests.
+- Make the code say it instead: clear names, small functions, and tests that pin down the behaviour.
+- If you find a comment, remove it.
+- Lines that only look like comments but change behaviour stay: `//go:build`, `//go:embed`, shebangs, and `// indirect` in `go.mod`.
+- The `# Maintainer` lines in `dist/arch/` stay too: Arch expects them.
+
 ---
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.

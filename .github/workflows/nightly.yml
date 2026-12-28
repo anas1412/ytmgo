@@ -1,20 +1,8 @@
 name: nightly
 
-# A rolling build of main, published as a prerelease on the fixed tag
-# `latest`, so the download URLs never change:
-#
-#   https://github.com/anas1412/ytmgo/releases/download/latest/ytmgo_Linux_x86_64.tar.gz
-#
-# prerelease is what keeps this safe. install.sh resolves a version
-# through /releases/latest, which excludes prereleases, so a rolling
-# build can never be handed to somebody running the one-liner. Only
-# YTMGO_VERSION=latest reaches it, deliberately.
-
 on:
   push:
     branches: [main]
-    # Documentation moves on its own schedule; rebuilding two binaries
-    # for a README typo helps nobody.
     paths-ignore:
       - "docs/**"
       - "**/*.md"
@@ -22,8 +10,6 @@ on:
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
-# Only the newest commit on main matters here: an older rolling build
-# finishing later would overwrite a newer one.
 concurrency:
   group: nightly
   cancel-in-progress: true
@@ -41,7 +27,7 @@ jobs:
           - os: linux
             arch: x86_64
             goarch: amd64
-            asset_os: Linux   # capitalized to match install.sh's `uname -s`
+            asset_os: Linux
           - os: linux
             arch: arm64
             goarch: arm64
@@ -51,7 +37,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0   # git describe needs the tags
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -63,9 +49,6 @@ jobs:
         id: ver
         run: |
           set -euo pipefail
-          # e.g. v1.2.2-8-g3c10e7b: the last release, how far past it
-          # this is, and the commit. A bug report on a rolling build
-          # then says exactly what was running.
           echo "version=$(git describe --tags --always)" >> "$GITHUB_OUTPUT"
 
       - name: Build static binary
@@ -130,12 +113,8 @@ jobs:
         with:
           tag_name: latest
           name: Rolling build
-          # Moves the tag to whatever main is now, rather than failing
-          # because `latest` already points somewhere else.
           target_commitish: ${{ github.sha }}
           prerelease: true
-          # Never the release GitHub calls latest: that pointer belongs
-          # to the newest real version, and install.sh follows it.
           make_latest: false
           body: |
             The newest build of `main`, replaced on every push. Not a release.

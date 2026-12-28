@@ -11,37 +11,23 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// The folder picker is how Library Folders are added: Enter on the row
-// opens a directory browser in the settings panel, arrows and Enter walk
-// into folders, and space adds the folder currently open. Typing a path
-// into a one-line field is the fallback nobody should need — it is what
-// this replaces.
-
-// pickerChromeRows is what renderFolderPicker draws above the list: the
-// current path, the key hints, and a blank line.
 const pickerChromeRows = 3
 
-// pickerHeight is how many entries the list can show in the panel.
 func (m Model) pickerHeight() int {
 	h := max(m.panelHeight()-2-pickerChromeRows, 3)
 	return h
 }
 
-// openFolderPicker starts browsing. It opens on the last folder added,
-// or home, which is where a music folder is most likely to be near.
 func (m *Model) openFolderPicker() tea.Cmd {
 	fp := filepicker.New()
-	fp.DirAllowed = false // Enter walks into a folder; space adds it
+	fp.DirAllowed = false
 	fp.FileAllowed = false
 	fp.ShowHidden = false
 	fp.ShowPermissions = false
 	fp.ShowSize = false
 	fp.AutoHeight = false
 	fp.Height = m.pickerHeight()
-	// Audio shows up, greyed, so a folder with music in it looks like
-	// one; everything else is left out of the listing entirely.
 	fp.AllowedTypes = []string{".mp3", ".m4a", ".flac", ".ogg", ".opus", ".wav"}
-	// Esc belongs to cancelling the picker, not to going up a level.
 	fp.KeyMap.Back = key.NewBinding(key.WithKeys("h", "left", "backspace"), key.WithHelp("backspace", "up"))
 	fp.Cursor = "▶"
 
@@ -59,7 +45,6 @@ func (m *Model) openFolderPicker() tea.Cmd {
 	return fp.Init()
 }
 
-// handlePickerKey owns the keyboard while the picker is open.
 func (m Model) handlePickerKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q":
@@ -76,8 +61,6 @@ func (m Model) handlePickerKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-// addLibraryFolder appends dir to the setting, saves, and rescans. A
-// folder already listed is left alone rather than listed twice.
 func (m *Model) addLibraryFolder(dir string) tea.Cmd {
 	dir = filepath.Clean(dir)
 	if slices.Contains(m.settings.ResolveLibraryDirs(), dir) {
@@ -93,7 +76,6 @@ func (m *Model) addLibraryFolder(dir string) tea.Cmd {
 	return m.libraryRescanCmd()
 }
 
-// removeLastLibraryFolder drops the most recently added folder.
 func (m *Model) removeLastLibraryFolder() tea.Cmd {
 	dirs := m.settings.ResolveLibraryDirs()
 	if len(dirs) == 0 {
@@ -107,15 +89,12 @@ func (m *Model) removeLastLibraryFolder() tea.Cmd {
 	return m.libraryRescanCmd()
 }
 
-// libraryRescanCmd persists the folder list and scans it again, so the
-// Library page reflects a change without a restart.
 func (m *Model) libraryRescanCmd() tea.Cmd {
 	m.libraryLoaded = false
 	return tea.Batch(saveSettingsCmd(m.db, m.settings),
 		scanLibraryCmd(m.downloadDir(), m.settings.ResolveLibraryDirs(), m.db))
 }
 
-// libraryFoldersLabel is the row's value: the folders, home shortened.
 func (m Model) libraryFoldersLabel() string {
 	dirs := m.settings.ResolveLibraryDirs()
 	if len(dirs) == 0 {
@@ -128,7 +107,6 @@ func (m Model) libraryFoldersLabel() string {
 	return strings.Join(short, ", ")
 }
 
-// shortenHome writes /home/you/Music as ~/Music.
 func shortenHome(p string) string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		if p == home {
@@ -141,12 +119,8 @@ func shortenHome(p string) string {
 	return p
 }
 
-// renderFolderPicker draws the browser in the settings panel: where you
-// are, what the keys do, then the listing.
 func (m Model) renderFolderPicker(width, height int) string {
 	w := max(1, width-2)
-	// Both lines sit in the list's cursor column, so they line up with
-	// the entries beneath them rather than hugging the border.
 	lines := []string{
 		" " + styleNowTitle.Render(truncate(shortenHome(m.folderPicker.CurrentDirectory)+"/", w-1)),
 		" " + styleTextDim.Render(truncate("space add this folder · enter open · backspace up · esc cancel", w-1)),
@@ -155,8 +129,6 @@ func (m Model) renderFolderPicker(width, height int) string {
 	for l := range strings.SplitSeq(strings.TrimRight(m.folderPicker.View(), "\n"), "\n") {
 		lines = append(lines, truncate(l, w))
 	}
-	// Exact height, like every panel: the layout and the mouse both
-	// count on it.
 	for len(lines) < height {
 		lines = append(lines, "")
 	}

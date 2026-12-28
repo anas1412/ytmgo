@@ -1,24 +1,4 @@
 #!/usr/bin/env bash
-# screenshot.sh — regenerate the screenshot used by the README, the docs
-# hero and every link preview.
-#
-# Usage:
-#   bash dist/screenshot.sh [output.png]
-#
-# Needs: freeze (go install github.com/charmbracelet/freeze@latest),
-#        ImageMagick, and python3 with Pillow.
-#
-# Why it is built rather than photographed: a staged screenshot goes
-# stale silently — the one this replaced still showed v0.13 long after
-# the UI had moved on. Here the frame comes from the app itself, so
-# refreshing it is one command.
-#
-# The album art is composited in at full resolution afterwards. A
-# captured text frame can only draw art as half-blocks, roughly ten
-# pixels across, because the kitty graphics protocol is a separate
-# channel a text capture cannot carry. The covers are pasted into the
-# exact cells kitty places them in, so the result matches what a kitty,
-# Ghostty or WezTerm user actually sees rather than the fallback.
 
 set -euo pipefail
 
@@ -35,9 +15,6 @@ echo "==> Rendering the frame"
 YTMGO_CAPTURE="$WORK/art.ans" YTMGO_CAPTURE_URLS="$WORK/urls.txt" \
   go test ./internal/tui/ -run TestCaptureFrame -count=1 >/dev/null
 
-# The same frame with the art replaced by a solid colour. Diffing the
-# two would not work — with no image at all the text beside it shifts
-# left — so the sentinel keeps the layout and marks only the art.
 echo "==> Rendering a sentinel frame to locate the art"
 YTMGO_CAPTURE="$WORK/sentinel.ans" YTMGO_CAPTURE_NOART=1 \
   go test ./internal/tui/ -run TestCaptureFrame -count=1 >/dev/null
@@ -46,9 +23,6 @@ echo "==> Converting to PNG (freeze is slow, ~1 min each)"
 freeze_frame "$WORK/art.ans" "$WORK/art.png"
 freeze_frame "$WORK/sentinel.ans" "$WORK/sentinel.png"
 
-# Ask the image host for more pixels than the app does: the app wants
-# 544px for a block of terminal cells, the composite wants a clean
-# downscale into roughly 325.
 sed 's/w544-h544/w800-h800/g' "$WORK/urls.txt" > "$WORK/urls_big.txt"
 i=0
 while read -r u; do

@@ -11,7 +11,6 @@ import (
 func TestParseLRC(t *testing.T) {
 	raw := "[ar:Artist]\n[ti:Title]\n[00:17.12] First line\n[00:21.5] Second\n[62:33] Later\n[00:17.12] Repeated\n"
 	lines := ParseLRC(raw)
-	// Metadata tags are dropped; the repeated timestamp expands.
 	if len(lines) != 4 {
 		t.Fatalf("ParseLRC got %d lines, want 4: %+v", len(lines), lines)
 	}
@@ -37,7 +36,6 @@ func TestParseLRCGarbage(t *testing.T) {
 }
 
 func TestFromTextRoundTrip(t *testing.T) {
-	// Synced: Raw survives and parses back into the same lines.
 	synced := &Lyrics{Raw: "[00:05.00] hello\n[00:09.00] world", Lines: []Line{
 		{Time: 5, Text: "hello"},
 		{Time: 9, Text: "world"},
@@ -47,14 +45,11 @@ func TestFromTextRoundTrip(t *testing.T) {
 		t.Fatalf("FromText synced = %+v", got)
 	}
 
-	// Plain: lines keep their text, no timestamps.
 	plain := FromText("one\ntwo\n", false)
 	if plain.Synced || len(plain.Lines) != 2 || plain.Lines[1].Text != "two" {
 		t.Fatalf("FromText plain = %+v", plain)
 	}
 
-	// Text marked synced but not LRC degrades to plain instead of
-	// returning zero lines.
 	degraded := FromText("just words", true)
 	if degraded.Synced || len(degraded.Lines) != 1 {
 		t.Fatalf("FromText degraded = %+v", degraded)
@@ -78,9 +73,6 @@ func TestCleanQuery(t *testing.T) {
 	}
 }
 
-// TestLiveFetch hits LRCLIB (and, on a miss, YouTube Music's lyrics
-// endpoint) for a well-known song. Skipped automatically in -short
-// mode or when the network is unavailable, so CI never flakes on it.
 func TestLiveFetch(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -105,8 +97,6 @@ func TestLiveFetch(t *testing.T) {
 	t.Error("live fetch returned only blank lines")
 }
 
-// TestLiveFetchMiss verifies an obscure query comes back as a
-// definitive ErrNotFound (cacheable) rather than a transient error.
 func TestLiveFetchMiss(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -121,8 +111,6 @@ func TestLiveFetchMiss(t *testing.T) {
 	}
 }
 
-// failingTransport makes every LRCLIB request fail, standing in for the
-// service being down, slow or rate-limiting.
 type failingTransport struct{ inner http.RoundTripper }
 
 func (f failingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -132,11 +120,6 @@ func (f failingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return f.inner.RoundTrip(r)
 }
 
-// TestFallsBackWhenLRCLIBIsDown: LRCLIB has the synced lyrics and is
-// asked first, but it is not a hard dependency. It used to be — the
-// YouTube Music fallback ran only on a definitive 404, so an outage, a
-// timeout or a rate-limit returned no lyrics at all for tracks YouTube
-// Music could have answered.
 func TestFallsBackWhenLRCLIBIsDown(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -145,7 +128,6 @@ func TestFallsBackWhenLRCLIBIsDown(t *testing.T) {
 	httpClient = &http.Client{Transport: failingTransport{http.DefaultTransport}, Timeout: 15 * time.Second}
 	defer func() { httpClient = old }()
 
-	// A track known to carry lyrics on YouTube Music.
 	l, err := Fetch("QLHMhVonF-s", "黄昏のBAY CITY", "八神純子", 251)
 	if err != nil {
 		t.Skipf("youtube music lyrics unavailable: %v", err)

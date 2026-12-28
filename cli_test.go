@@ -36,9 +36,6 @@ func TestFmtDur(t *testing.T) {
 	}
 }
 
-// TestRunCLIDispatch covers the routing that decides between a headless
-// subcommand and opening the TUI. Network-backed commands are exercised
-// only through their missing-query path, which returns before any call.
 func TestRunCLIDispatch(t *testing.T) {
 	cases := []struct {
 		name        string
@@ -70,7 +67,6 @@ func TestProgressBar(t *testing.T) {
 	cases := []struct{ pct, width int }{{0, 10}, {50, 10}, {100, 10}}
 	for _, c := range cases {
 		got := progressBar(float64(c.pct), c.width)
-		// "[" + width cells + "]"
 		if n := len([]rune(got)); n != c.width+2 {
 			t.Errorf("progressBar(%d,%d) = %q, want %d runes", c.pct, c.width, got, c.width+2)
 		}
@@ -81,7 +77,6 @@ func TestProgressBar(t *testing.T) {
 	if progressBar(100, 10) != "[██████████]" {
 		t.Errorf("100%% bar = %q", progressBar(100, 10))
 	}
-	// out-of-range input must not panic or overflow the width
 	if got := progressBar(150, 10); len([]rune(got)) != 12 {
 		t.Errorf("over-100%% bar = %q", got)
 	}
@@ -113,7 +108,6 @@ func TestResolveLocation(t *testing.T) {
 	if got, _ := resolveLocation("", set); got != dir {
 		t.Errorf("empty location = %q, want configured dir %q", got, dir)
 	}
-	// "." resolves to the working directory, absolute
 	got, err := resolveLocation(".", set)
 	if err != nil {
 		t.Fatalf("resolveLocation(\".\") errored: %v", err)
@@ -122,7 +116,6 @@ func TestResolveLocation(t *testing.T) {
 	if got != wd {
 		t.Errorf("resolveLocation(\".\") = %q, want %q", got, wd)
 	}
-	// a nested path is created on demand
 	nested := filepath.Join(dir, "a", "b")
 	if got, err := resolveLocation(nested, set); err != nil || got != nested {
 		t.Errorf("nested = (%q, %v), want %q created", got, err, nested)
@@ -132,12 +125,7 @@ func TestResolveLocation(t *testing.T) {
 	}
 }
 
-// TestAlbumFlagParsing checks that -a is consumed as a flag rather than
-// swallowed into the query, on both commands that accept it.
 func TestAlbumFlagParsing(t *testing.T) {
-	// No query after the flag is still a missing-query error, which the
-	// dispatcher maps to exit 2 — proving -a was parsed, not treated as
-	// the search text.
 	for _, args := range [][]string{
 		{"search", "-a"},
 		{"search", "--album"},
@@ -149,15 +137,11 @@ func TestAlbumFlagParsing(t *testing.T) {
 			t.Errorf("runCLI(%q) = (%v, %d), want (true, 2)", args, handled, code)
 		}
 	}
-	// An unknown flag is misuse, not a runtime failure.
 	if handled, code := runCLI([]string{"download", "--nope", "x"}); !handled || code != 2 {
 		t.Errorf("unknown flag = (%v, %d), want (true, 2)", handled, code)
 	}
 }
 
-// TestHoistFlags covers the parsing bug where options placed after the
-// query were silently swallowed into the search text — so "download
-// bebalee -f mp3" downloaded the wrong format into the wrong place.
 func TestHoistFlags(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -185,8 +169,6 @@ func TestHoistFlags(t *testing.T) {
 	}
 }
 
-// TestJoinQueryDropsDashSeparator: our listings print "Title — Artist",
-// so a pasted-back line must not search for the dash.
 func TestJoinQueryDropsDashSeparator(t *testing.T) {
 	if got := joinQuery([]string{"Bebalee", "—", "Fairuz"}); got != "Bebalee Fairuz" {
 		t.Errorf("em-dash not dropped: %q", got)
@@ -194,7 +176,6 @@ func TestJoinQueryDropsDashSeparator(t *testing.T) {
 	if got := joinQuery([]string{"Bebalee", "–", "Fairuz"}); got != "Bebalee Fairuz" {
 		t.Errorf("en-dash not dropped: %q", got)
 	}
-	// A hyphen inside a real title must survive.
 	if got := joinQuery([]string{"Jay-Z", "song"}); got != "Jay-Z song" {
 		t.Errorf("hyphenated word broken: %q", got)
 	}

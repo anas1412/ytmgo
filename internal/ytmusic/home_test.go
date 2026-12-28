@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// A card is whatever it leads to: an album page, a playlist, an artist
-// or a song; a card that leads nowhere known is left out.
 func TestHomeItemKinds(t *testing.T) {
 	card := func(nav string) any {
 		var v any
@@ -35,7 +33,6 @@ func TestHomeItemKinds(t *testing.T) {
 	}
 }
 
-// A release's year, whether its subtitle is "2023" or "Single • 2023".
 func TestReleaseYear(t *testing.T) {
 	for sub, want := range map[string]string{
 		`[{"text":"2023"}]`: "2023",

@@ -41,8 +41,6 @@ func press(t *testing.T, m Model, k string) (Model, tea.Cmd) {
 	return nm.(Model), cmd
 }
 
-// Enter on the row opens the browser; space adds the folder it is in,
-// saves, rescans and closes; the same folder is never added twice.
 func TestPickerAddsTheOpenFolder(t *testing.T) {
 	m := pickerModel(t)
 	m, cmd := press(t, m, "enter")
@@ -63,7 +61,6 @@ func TestPickerAddsTheOpenFolder(t *testing.T) {
 		t.Fatalf("library dirs = %v, want [%s]", got, dir)
 	}
 
-	// Again, same folder: no duplicate.
 	m, _ = press(t, m, "enter")
 	m.folderPicker.CurrentDirectory = dir
 	m, _ = press(t, m, " ")
@@ -72,7 +69,6 @@ func TestPickerAddsTheOpenFolder(t *testing.T) {
 	}
 }
 
-// Esc closes without touching the setting.
 func TestPickerEscCancels(t *testing.T) {
 	m := pickerModel(t)
 	m.settings.LibraryDirs = "/keep/me"
@@ -87,8 +83,6 @@ func TestPickerEscCancels(t *testing.T) {
 	}
 }
 
-// Backspace on the row removes the last folder; on an empty list it is
-// harmless. Other rows ignore it.
 func TestBackspaceRemovesLastFolder(t *testing.T) {
 	m := pickerModel(t)
 	m.settings.LibraryDirs = "/a, /b"
@@ -101,7 +95,7 @@ func TestBackspaceRemovesLastFolder(t *testing.T) {
 	if m.settings.LibraryDirs != "" || cmd != nil {
 		t.Fatal("backspace on an empty list did something")
 	}
-	m.settingsCursor = 0 // Playback Mode
+	m.settingsCursor = 0
 	before := m.settings.PlaybackMode
 	m, _ = press(t, m, "backspace")
 	if m.settings.PlaybackMode != before {
@@ -109,9 +103,6 @@ func TestBackspaceRemovesLastFolder(t *testing.T) {
 	}
 }
 
-// With the picker open the page still renders to the exact size, and
-// no line runs past the terminal — the browser lists whatever names a
-// folder happens to hold.
 func TestPickerKeepsGeometry(t *testing.T) {
 	for _, size := range [][2]int{{150, 40}, {90, 26}, {80, 24}} {
 		w, h := size[0], size[1]

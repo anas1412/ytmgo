@@ -2,9 +2,6 @@ package db
 
 import "fmt"
 
-// Saved is an artist followed or an album liked, kept for the GUI's
-// Favourites: Kind "artist" with a UC… id, or "album" with an MPREb_…
-// one; Subtitle is an album's artist.
 type Saved struct {
 	Kind     string `json:"kind"`
 	ID       string `json:"id"`
@@ -13,7 +10,6 @@ type Saved struct {
 	CoverURL string `json:"coverURL"`
 }
 
-// Save keeps s, or brings what it shows up to date if it is kept already.
 func (d *DB) Save(s Saved) error {
 	if s.Kind == "" || s.ID == "" {
 		return fmt.Errorf("save: no kind or id")
@@ -27,7 +23,6 @@ func (d *DB) Save(s Saved) error {
 	return nil
 }
 
-// Unsave forgets an artist or an album.
 func (d *DB) Unsave(kind, id string) error {
 	if _, err := d.Exec(`DELETE FROM saved_items WHERE kind = ? AND id = ?`, kind, id); err != nil {
 		return fmt.Errorf("unsave: %w", err)
@@ -35,7 +30,6 @@ func (d *DB) Unsave(kind, id string) error {
 	return nil
 }
 
-// LoadSaved lists what is kept of one kind, newest first.
 func (d *DB) LoadSaved(kind string) ([]Saved, error) {
 	rows, err := d.Query(`SELECT kind, id, title, subtitle, cover_url FROM saved_items
 		WHERE kind = ? ORDER BY added_at DESC, rowid DESC`, kind)

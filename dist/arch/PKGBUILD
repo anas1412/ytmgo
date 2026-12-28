@@ -1,7 +1,4 @@
 # Maintainer: Anas <anas1412@github>
-# Contributor: Anas <anas1412@github>
-# Arch User Repository (AUR) package for ytmgo
-# https://aur.archlinux.org/packages/ytmgo
 
 pkgname=ytmgo
 pkgver=0.3.1
@@ -33,7 +30,6 @@ package() {
   install -Dm755 ytmgo "$pkgdir/usr/bin/ytmgo"
   install -Dm644 ytmgo-icon.png "$pkgdir/usr/share/pixmaps/ytmgo.png"
 
-  # Desktop entry for terminal launchers
   install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/ytmgo.desktop" <<EOF
 [Desktop Entry]
 Type=Application

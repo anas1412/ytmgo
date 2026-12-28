@@ -8,7 +8,6 @@ import (
 	"ytmgo/internal/queue"
 )
 
-// openTestDB gives each test its own SQLite file via a fake HOME.
 func openTestDB(t *testing.T) *DB {
 	t.Helper()
 	isolateUserDirs(t)
@@ -125,12 +124,10 @@ func TestURLCache(t *testing.T) {
 func TestLyricsCache(t *testing.T) {
 	d := openTestDB(t)
 
-	// Never looked up: found=false, distinct from a recorded miss.
 	if _, _, found, err := d.LoadCachedLyrics("nope"); err != nil || found {
 		t.Fatalf("missing entry: found=%v err=%v, want false nil", found, err)
 	}
 
-	// A synced hit round-trips.
 	if err := d.SaveCachedLyrics("id1", "[00:05.00] hello", true); err != nil {
 		t.Fatalf("SaveCachedLyrics: %v", err)
 	}
@@ -139,8 +136,6 @@ func TestLyricsCache(t *testing.T) {
 		t.Fatalf("cached lyrics = %q synced=%v found=%v err=%v", text, synced, found, err)
 	}
 
-	// A recorded miss ("no lyrics exist") is found with empty text, so
-	// callers skip the refetch without confusing it with never-tried.
 	if err := d.SaveCachedLyrics("id2", "", false); err != nil {
 		t.Fatalf("SaveCachedLyrics miss: %v", err)
 	}
@@ -170,9 +165,6 @@ func TestLibraryCacheRoundTrip(t *testing.T) {
 	}
 }
 
-// TestThemeRoundTrips: the theme is the setting most likely to be
-// noticed if it silently resets, and it shipped without a column — saved
-// fine for the session, then came back empty on the next launch.
 func TestThemeRoundTrips(t *testing.T) {
 	d := openTestDB(t)
 
@@ -197,9 +189,6 @@ func TestThemeRoundTrips(t *testing.T) {
 	}
 }
 
-// TestLyricsCacheIsBounded: lyrics are cached forever by design — a
-// song's words do not change — so the table needs a size bound or it
-// grows for the life of the install.
 func TestLyricsCacheIsBounded(t *testing.T) {
 	d := openTestDB(t)
 
@@ -218,15 +207,12 @@ func TestLyricsCacheIsBounded(t *testing.T) {
 	if n > lyricsCacheMax {
 		t.Errorf("cache holds %d rows, cap is %d", n, lyricsCacheMax)
 	}
-	// The most recent write must survive the trim that follows it.
 	newest := fmt.Sprintf("vid%05d", lyricsCacheMax+19)
 	if _, _, found, err := d.LoadCachedLyrics(newest); err != nil || !found {
 		t.Errorf("newest entry was evicted (found=%v, err=%v)", found, err)
 	}
 }
 
-// TestShowHintsRoundTrips — the theme taught us a settings field is not
-// a setting until both halves of the round trip name its column.
 func TestShowHintsRoundTrips(t *testing.T) {
 	d := openTestDB(t)
 	s, err := d.LoadSettings()
@@ -249,12 +235,6 @@ func TestShowHintsRoundTrips(t *testing.T) {
 	}
 }
 
-// isolateUserDirs points every place ytmgo keeps state at one throwaway
-// directory. Faking HOME alone was not enough: the database lives under
-// XDG_DATA_HOME, so with that set — as it is on most Linux desktops —
-// the tests opened, and wrote to, the developer's real ytmgo.db.
-// Windows reads neither: the database is under LOCALAPPDATA, and the
-// home directory is USERPROFILE, so those are faked as well.
 func isolateUserDirs(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()

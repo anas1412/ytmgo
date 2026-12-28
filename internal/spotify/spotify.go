@@ -1,12 +1,3 @@
-// Package spotify reads a public Spotify playlist's track names.
-//
-// Spotify's Web API needs a registered app and an OAuth token, which is
-// more than this is worth: the embed player that any page can iframe
-// serves the same tracklist as plain JSON with no credentials at all.
-// That is what this reads.
-//
-// It returns names, never anything playable — Spotify audio is not
-// reachable. Turning a name into a recording is the resolver's job.
 package spotify
 
 import (
@@ -20,24 +11,20 @@ import (
 
 var httpClient = &http.Client{Timeout: 15 * time.Second}
 
-// Track is one playlist entry as Spotify lists it.
 type Track struct {
 	Title       string
 	Artist      string
 	DurationSec int
 }
 
-// Playlist is a fetched playlist and its tracks, in playlist order.
 type Playlist struct {
 	ID     string
 	Title  string
 	Tracks []Track
 }
 
-// nextDataRe pulls the Next.js payload the embed page ships its state in.
 var nextDataRe = regexp.MustCompile(`(?s)<script id="__NEXT_DATA__"[^>]*>(.*?)</script>`)
 
-// embedPayload is the slice of the embed state that matters.
 type embedPayload struct {
 	Props struct {
 		PageProps struct {
@@ -47,8 +34,8 @@ type embedPayload struct {
 						Name      string `json:"name"`
 						TrackList []struct {
 							Title    string `json:"title"`
-							Subtitle string `json:"subtitle"` // artists, comma separated
-							Duration int    `json:"duration"` // milliseconds
+							Subtitle string `json:"subtitle"`
+							Duration int    `json:"duration"`
 						} `json:"trackList"`
 					} `json:"entity"`
 				} `json:"data"`
@@ -57,7 +44,6 @@ type embedPayload struct {
 	} `json:"props"`
 }
 
-// PlaylistTracks fetches a public playlist by id.
 func PlaylistTracks(id string) (Playlist, error) {
 	p := Playlist{ID: id}
 
@@ -65,7 +51,6 @@ func PlaylistTracks(id string) (Playlist, error) {
 	if err != nil {
 		return p, fmt.Errorf("spotify: request: %w", err)
 	}
-	// The embed is served to browsers; a default Go agent gets a stub.
 	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36")
 
 	resp, err := httpClient.Do(req)
@@ -114,10 +99,6 @@ func PlaylistTracks(id string) (Playlist, error) {
 	return p, nil
 }
 
-// tidy normalises the page's typography into something a search query
-// and a track list can both use: Spotify separates artists with
-// non-breaking spaces, which survive into the UI and into the query
-// string looking like ordinary spaces while matching nothing.
 func tidy(s string) string {
 	s = strings.ReplaceAll(s, "\u00a0", " ")
 	return strings.Join(strings.Fields(s), " ")

@@ -5,14 +5,10 @@ import (
 	"testing"
 )
 
-// TestLiveArtist: an artist page must come back with a name, a
-// discography whose ids AlbumTracks can actually open, and the full top
-// songs list — not the five-row shelf, which carries no durations.
 func TestLiveArtist(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
 	}
-	// Daft Punk. A stable, large catalogue.
 	a, err := Artist("UCRr1xG_2WIDs18a6cIiCxeA")
 	if err != nil {
 		t.Fatalf("Artist: %v", err)
@@ -41,13 +37,11 @@ func TestLiveArtist(t *testing.T) {
 		if al.Title == "" {
 			t.Errorf("release with no title: %+v", al)
 		}
-		// Every id here is handed to AlbumTracks, which only opens MPREb.
 		if len(al.BrowseID) < 5 || al.BrowseID[:5] != "MPREb" {
 			t.Errorf("release %q has id %q, which AlbumTracks cannot open", al.Title, al.BrowseID)
 		}
 	}
 
-	// The point of following the playlist rather than reading the shelf.
 	if len(a.TopSongs) < 20 {
 		t.Errorf("got %d top songs; the shelf alone gives 5, so the playlist was not followed", len(a.TopSongs))
 	}
@@ -65,8 +59,6 @@ func TestLiveArtist(t *testing.T) {
 	}
 }
 
-// TestLiveArtistDiscographyOpens: the ids really are openable, not just
-// well-shaped.
 func TestLiveArtistDiscographyOpens(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -85,10 +77,6 @@ func TestLiveArtistDiscographyOpens(t *testing.T) {
 	t.Logf("opened %q — %d tracks", alb.Title, len(alb.Tracks))
 }
 
-// TestLiveArtistSongColumns: an artist's top songs carry the play count
-// in column 2 and the album in column 3. Reading 2 as the album put
-// "1.2B plays" where the release name belongs — visible on the player
-// bar under the track title.
 func TestLiveArtistSongColumns(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")

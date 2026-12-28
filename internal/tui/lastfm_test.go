@@ -22,11 +22,8 @@ func scrobbleModel(t *testing.T) Model {
 	return m
 }
 
-// A track scrobbles once it crosses the line, and then never again for
-// the same play — position keeps arriving after the threshold.
 func TestScrobbleFiresOnce(t *testing.T) {
 	m := scrobbleModel(t)
-	// player has no mpv here, so handlePosition returns just our cmd.
 	m.player = nil
 
 	nm, cmd := m.handlePosition(PositionMsg{Position: 50, Duration: 200})
@@ -46,7 +43,6 @@ func TestScrobbleFiresOnce(t *testing.T) {
 	}
 }
 
-// Without a session key nothing is ever sent, whatever the position.
 func TestNoScrobbleWithoutSession(t *testing.T) {
 	m := scrobbleModel(t)
 	m.player = nil
@@ -57,7 +53,6 @@ func TestNoScrobbleWithoutSession(t *testing.T) {
 	}
 }
 
-// Connecting stores the key and the name, forgets the token, and saves.
 func TestSessionConnects(t *testing.T) {
 	m := scrobbleModel(t)
 	m.settings.LastFMSessionKey = ""
@@ -75,7 +70,6 @@ func TestSessionConnects(t *testing.T) {
 	}
 }
 
-// Not-yet-approved keeps the token; any other failure drops it.
 func TestSessionNotApprovedKeepsToken(t *testing.T) {
 	m := scrobbleModel(t)
 	m.lastfmToken = "tok"
@@ -89,9 +83,6 @@ func TestSessionNotApprovedKeepsToken(t *testing.T) {
 	}
 }
 
-// The approval is watched for: an unapproved answer to the background
-// poll schedules the next poll, while the same answer to the user's own
-// Enter only tells them — one chain, never two.
 func TestApprovalIsPolled(t *testing.T) {
 	m := scrobbleModel(t)
 	m.lastfmToken = "tok"
@@ -104,9 +95,6 @@ func TestApprovalIsPolled(t *testing.T) {
 	}
 }
 
-// A poll for a token that is no longer pending — disconnected, or a
-// fresh link requested — must do nothing, or it would connect the wrong
-// approval or keep the old chain alive beside the new one.
 func TestStalePollIsIgnored(t *testing.T) {
 	m := scrobbleModel(t)
 	m.lastfmToken = "new"
@@ -122,7 +110,6 @@ func TestStalePollIsIgnored(t *testing.T) {
 	}
 }
 
-// After the timeout the row is handed back rather than polled forever.
 func TestPollGivesUp(t *testing.T) {
 	m := scrobbleModel(t)
 	m.lastfmToken = "tok"

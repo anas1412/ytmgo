@@ -9,7 +9,6 @@ import (
 	"ytmgo/internal/settings"
 )
 
-// memPlaylists is the database's playlists, in memory.
 func memPlaylists() *playlistStore {
 	lists := map[int64]*db.Playlist{}
 	var next int64
@@ -51,7 +50,6 @@ func TestMyPlaylists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Songs it has already are left out.
 	if n, err := a.AddToPlaylist(id, []queue.Track{{ID: "b"}, {ID: "c"}, {ID: "c"}}); n != 1 || err != nil {
 		t.Errorf("added %d, %v; want 1", n, err)
 	}

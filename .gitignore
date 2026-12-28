@@ -1,34 +1,26 @@
-# Binaries
 ytmgo
 *.exe
 *.dll
 *.so
 *.dylib
 
-# Test binary, built with `go test -c`
 *.test
 
-# Output of the go coverage tool
 *.out
 
-# Go workspace file
 go.work
 
-# Downloaded media (don't commit user content)
 downloads/
 
-# IDE / Editor
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 
-# OS
 .DS_Store
 Thumbs.db
 
-# Temp / session files from OpenAgent / OpenCoder
 .tmp/
 
 notes.txt
@@ -39,13 +31,10 @@ docs/.vitepress/cache/
 docs/public/install.sh
 docs/public/uninstall.sh
 
-# Local agent scaffolding: launch configs and task worktrees.
 .claude/
 
-# HyperFrames render output (the site ships its own encode in docs/public).
 videos/*/renders/
 
-# Wails output: the built app, and the JS bindings it generates on every build.
 cmd/ytmgo-gui/build/bin/
 cmd/ytmgo-gui/frontend/wailsjs/
 cmd/ytmgo-gui/build/windows/installer/wails_tools.nsh

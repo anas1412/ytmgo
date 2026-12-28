@@ -33,9 +33,6 @@ func TestIsVideoID(t *testing.T) {
 	}
 }
 
-// multiArtistRow is a songs-search row as YouTube Music returns it for a
-// collaboration: the byline's artist runs are joined by plain " & " and
-// ", " runs, which once came back as the album.
 const multiArtistRow = `{
   "flexColumns": [
     {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
@@ -80,8 +77,6 @@ func TestParseSearchItemMultiArtist(t *testing.T) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 
-	// Without an album run the album stays empty rather than picking
-	// up a separator.
 	noAlbum := strings.Replace(multiArtistRow, "MUSIC_PAGE_TYPE_ALBUM", "MUSIC_PAGE_TYPE_PLAYLIST", 1)
 	if err := json.Unmarshal([]byte(noAlbum), &item); err != nil {
 		t.Fatal(err)
@@ -91,9 +86,6 @@ func TestParseSearchItemMultiArtist(t *testing.T) {
 	}
 }
 
-// TestLiveSearchAndRadio hits the real InnerTube endpoints. Skipped
-// automatically when the network or the endpoint is unavailable, so CI
-// on a bot-walled runner doesn't flake.
 func TestLiveSearchAndRadio(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -139,10 +131,6 @@ func TestLiveSearchAndRadio(t *testing.T) {
 		first.Title, first.Artist, first.Duration, len(radio), radio[0].Title, radio[0].Artist)
 }
 
-// TestLiveSearchAlbumLinks verifies that song results carry the album
-// browse id (and title) the TUI's open-album-of-track key (`i`) needs,
-// and that the id actually resolves to a tracklist. Skipped when the
-// network or endpoint is unavailable.
 func TestLiveSearchAlbumLinks(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -154,13 +142,6 @@ func TestLiveSearchAlbumLinks(t *testing.T) {
 	if len(tracks) == 0 {
 		t.Fatal("search returned zero tracks")
 	}
-	// Not every result has an album to link to: live recordings, singles
-	// and user uploads legitimately come back without one, and YouTube
-	// Music sometimes returns junk in the field (an album of " & " is
-	// what failed this test once). Those are observations about the
-	// data, not defects in the parsing — so they are logged, and the
-	// assertion is that most results link, which still catches the
-	// parser breaking outright.
 	linked := 0
 	for _, tr := range tracks {
 		switch {
@@ -176,8 +157,6 @@ func TestLiveSearchAlbumLinks(t *testing.T) {
 		t.Fatalf("only %d of %d results carried an album link", linked, len(tracks))
 	}
 
-	// Round-trip the first result that actually carries a link, not
-	// tracks[0] — which may be one of the unlinked ones above.
 	var seed Track
 	for _, tr := range tracks {
 		if strings.HasPrefix(tr.AlbumBrowseID, "MPRE") {
@@ -199,8 +178,6 @@ func TestLiveSearchAlbumLinks(t *testing.T) {
 		linked, len(tracks), full.Title, len(full.Tracks))
 }
 
-// TestLiveAlbums exercises album search and the album page against the
-// real endpoints. Skipped when the network or endpoint is unavailable.
 func TestLiveAlbums(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -246,11 +223,6 @@ func TestLiveAlbums(t *testing.T) {
 		full.Tracks[0].Title, full.Tracks[0].Duration)
 }
 
-// TestLiveLyrics: the lyrics lookup matched on a panelIdentifier
-// containing "MPLYR" and a browse id with the same prefix. The response
-// carries no panelIdentifier at all and the ids are MPLYt, so nothing
-// ever matched and every track came back as having no lyrics — which
-// made the fallback behind LRCLIB dead code.
 func TestLiveLyrics(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
@@ -268,15 +240,10 @@ func TestLiveLyrics(t *testing.T) {
 	}
 }
 
-// TestLivePlaylist fetches a real playlist. A playlist page reuses the
-// songs-search row renderer inside a differently named shelf, so this
-// guards both the shelf lookup and the duration backfill that the
-// search rows do not carry.
 func TestLivePlaylist(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
 	}
-	// A large public playlist — the shape a user actually pastes in.
 	p, err := PlaylistTracks("PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI")
 	if err != nil {
 		t.Skipf("live playlist unavailable: %v", err)
@@ -302,8 +269,6 @@ func TestLivePlaylist(t *testing.T) {
 		p.Title, len(p.Tracks), p.Tracks[0].Title, p.Tracks[0].Artist, p.Tracks[0].Duration)
 }
 
-// An album's auto-generated OLAK5uy_ playlist carries no header, so the
-// title is best-effort; the tracks must still come through.
 func TestLiveAlbumPlaylistHasTracksWithoutTitle(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short mode: skipping network test")
